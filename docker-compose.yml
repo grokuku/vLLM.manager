@@ -1,0 +1,21 @@
+services:
+  vllm-manager:
+    build: .
+    container_name: vllm-manager
+    ports:
+      # Port de l'API de gestion
+      - "8000:8000"
+      # Plage de ports réservée pour les futurs serveurs vLLM
+      - "8001-8010:8001-8010"
+    volumes:
+      # Monte le cache de Hugging Face pour éviter de re-télécharger les modèles
+      - ./models:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # Donne accès à tous les GPUs disponibles à ce conteneur
+              count: all
+              capabilities: [ gpu ]
+    restart: unless-stopped
