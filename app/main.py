@@ -3,9 +3,11 @@ import os
 import sys
 from typing import Dict, List
 
+import threading
+from collections import deque
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse, FileResponse
-# AJOUT: Importer StaticFiles pour servir les fichiers CSS et JS
 from fastapi.staticfiles import StaticFiles
 
 import psutil
@@ -16,7 +18,6 @@ except ImportError:
     NVML_AVAILABLE = False
     print("Warning: pynvml library not found. GPU monitoring will be disabled.")
 
-# AJOUT: Imports pour le health check asynchrone
 import httpx
 import asyncio
 
@@ -31,9 +32,6 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# --- AJOUT: Monter le répertoire 'static' ---
-# Cela permet à FastAPI de servir les fichiers comme 'styles.css' et 'main.js'.
-# Il faut créer un répertoire 'static' dans le dossier 'app'.
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
@@ -41,6 +39,21 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 MANAGED_SERVERS: Dict[int, Dict] = {}
 NVML_INITIALIZED = False
+
+
+# --- Log Capture Helper ---
+
+def _log_reader(pipe, log_deque: deque):
+    """
+    Reads lines from a subprocess pipe and appends them to a deque.
+    This function is meant to be run in a separate thread.
+    """
+    try:
+        with pipe:
+            for line in iter(pipe.readline, b''):
+                log_deque.append(line.decode('utf-8').strip())
+    except Exception as e:
+        print(f"Log reading thread failed: {e}")
 
 
 # --- Process Management Helper ---
@@ -58,6 +71,8 @@ def _start_server_process(server_config: ServerConfig):
 
     env = os.environ.copy()
     env["CUDA_VISIBLE_DEVICES"] = str(server_config.gpu_id)
+    # FIX: Force unbuffered output for the subprocess to get real-time logs.
+    env["PYTHONUNBUFFERED"] = "1"
 
     command = [
         sys.executable,
@@ -75,9 +90,18 @@ def _start_server_process(server_config: ServerConfig):
         stderr=subprocess.PIPE
     )
 
+    log_deque = deque(maxlen=200)
+
+    stdout_thread = threading.Thread(target=_log_reader, args=(process.stdout, log_deque), daemon=True)
+    stderr_thread = threading.Thread(target=_log_reader, args=(process.stderr, log_deque), daemon=True)
+    stdout_thread.start()
+    stderr_thread.start()
+
     MANAGED_SERVERS[port] = {
         "process": process,
-        "config": server_config
+        "config": server_config,
+        "logs": log_deque,
+        "threads": (stdout_thread, stderr_thread)
     }
     print(f"Successfully launched server on port {port} with PID {process.pid}.")
 
@@ -193,8 +217,6 @@ def get_system_stats():
         gpus=gpu_stats_list,
     )
 
-# --- MODIFICATION: Logique de Health Check ---
-
 async def _get_server_status(port: int, server_info: dict, client: httpx.AsyncClient) -> ServerStatus:
     """Helper to determine the status of a single server."""
     process = server_info["process"]
@@ -207,15 +229,12 @@ async def _get_server_status(port: int, server_info: dict, client: httpx.AsyncCl
         status_str = "stopped"
     else:
         try:
-            # Interroge un endpoint léger pour vérifier si le serveur est prêt
             response = await client.get(f"http://127.0.0.1:{port}/v1/models", timeout=1.0)
             if response.status_code == 200:
                 status_str = "healthy"
         except httpx.ConnectError:
-            # Normal si le serveur est en cours de démarrage
             status_str = "initializing"
         except Exception as e:
-            # Gère d'autres erreurs potentielles (timeout, etc.)
             print(f"Health check for port {port} failed: {e}")
             status_str = "initializing"
             
@@ -242,6 +261,20 @@ async def get_all_servers():
     
     return sorted(statuses, key=lambda s: s.port)
 
+
+@app.get("/api/servers/{port}/logs", response_model=List[str])
+def get_server_logs(port: int):
+    """
+    Retrieves the captured logs for a specific server.
+    """
+    if port not in MANAGED_SERVERS:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No server found on port {port}."
+        )
+    return list(MANAGED_SERVERS[port]["logs"])
+
+
 @app.post("/api/servers", response_model=ServerStatus, status_code=status.HTTP_201_CREATED)
 def create_server(server_config: ServerConfig):
     """
@@ -256,14 +289,13 @@ def create_server(server_config: ServerConfig):
 
     _start_server_process(server_config)
 
-    # Sauvegarde la configuration de tous les serveurs, y compris le nouveau
     all_configs = [info["config"] for info in MANAGED_SERVERS.values()]
     config_manager.save_servers_to_config(all_configs)
 
     process_info = MANAGED_SERVERS[port]
     return ServerStatus(
         **server_config.dict(),
-        status="initializing", # Le statut initial est maintenant "initializing"
+        status="initializing",
         pid=process_info["process"].pid
     )
 
@@ -278,7 +310,7 @@ def delete_server(port: int):
             detail=f"No server found on port {port}."
         )
 
-    process_info = MANAGED_SERVERS.pop(port) # Retire immédiatement pour éviter les race conditions
+    process_info = MANAGED_SERVERS.pop(port)
     process = process_info["process"]
 
     if process.poll() is None:
@@ -290,8 +322,7 @@ def delete_server(port: int):
             print(f"Server on port {port} did not terminate gracefully. Forcing kill.")
             process.kill()
 
-    # Sauvegarde la nouvelle liste de configurations après suppression
     current_configs = [info["config"] for info in MANAGED_SERVERS.values()]
     config_manager.save_servers_to_config(current_configs)
 
-    return JSONResponse(content={"message": f"Server on port {port} has been stopped."}, status_code=status.HTTP_200_OK)
+    return

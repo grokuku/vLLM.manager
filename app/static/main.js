@@ -11,6 +11,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const decreaseIntervalBtn = document.getElementById('decrease-interval');
     const increaseIntervalBtn = document.getElementById('increase-interval');
 
+    const logModalOverlay = document.getElementById('log-modal-overlay');
+    const logModalTitle = document.getElementById('log-modal-title');
+    const logContentArea = document.getElementById('log-content-area').querySelector('code');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+
     const API_BASE_URL = '/api';
 
     let refreshInterval = 2000;
@@ -34,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 servers.forEach(server => {
                     const row = document.createElement('tr');
+                    // FIX: The logs button should always be enabled to allow post-mortem analysis.
                     row.innerHTML = `
                         <td>${server.model}</td>
                         <td>${server.port}</td>
@@ -42,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <td>${server.pid || 'N/A'}</td>
                         <td><span class="status-${server.status}">${server.status}</span></td>
                         <td>
+                            <button class="action-button logs-btn" data-port="${server.port}">Logs</button>
                             <button class="action-button delete-btn" data-port="${server.port}">Delete</button>
                         </td>
                     `;
@@ -95,19 +102,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // --- MODIFICATION: Fusionner les mises à jour dans une seule boucle ---
     const updateAllData = () => {
         fetchAndRenderSystemStats();
-        fetchAndRenderServers(); // AJOUT: Rafraîchir aussi la liste des serveurs
+        fetchAndRenderServers();
     };
 
     const startMonitoring = () => {
         if (monitoringIntervalId) {
             clearInterval(monitoringIntervalId);
         }
-        // Appeler une première fois immédiatement pour ne pas attendre le premier intervalle
         updateAllData();
-        // Puis lancer la boucle
         monitoringIntervalId = setInterval(updateAllData, refreshInterval);
         refreshIntervalDisplay.textContent = `${(refreshInterval / 1000).toFixed(1)}s`;
     };
@@ -126,6 +130,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    const handleShowLogs = async (port) => {
+        logModalTitle.textContent = `Server Logs (Port: ${port})`;
+        logContentArea.textContent = 'Loading logs...';
+        logModalOverlay.style.display = 'flex';
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/servers/${port}/logs`);
+            if (!response.ok) {
+                throw new Error('Failed to fetch logs from the server.');
+            }
+            const logs = await response.json();
+
+            if (logs.length > 0) {
+                logContentArea.textContent = logs.join('\n');
+            } else {
+                logContentArea.textContent = 'No logs have been captured for this server yet. It might still be initializing.';
+            }
+
+            const modalBody = logModalOverlay.querySelector('.modal-body');
+            modalBody.scrollTop = modalBody.scrollHeight;
+
+        } catch (error) {
+            logContentArea.textContent = `Error: ${error.message}`;
+        }
+    };
 
     const handleDeleteServer = async (port) => {
         if (!confirm(`Are you sure you want to stop the server on port ${port}?`)) {
@@ -139,7 +168,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const errorData = await response.json();
                 throw new Error(errorData.detail || 'Failed to delete server.');
             }
-            // Rafraîchir immédiatement après la suppression
             fetchAndRenderServers();
         } catch (error) {
             errorMessage.textContent = error.message;
@@ -171,7 +199,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             form.reset();
-            // Rafraîchir immédiatement après le lancement
             fetchAndRenderServers();
         } catch (error) {
             errorMessage.textContent = error.message;
@@ -179,12 +206,27 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     tableBody.addEventListener('click', (e) => {
-        if (e.target && e.target.classList.contains('delete-btn')) {
-            const port = e.target.getAttribute('data-port');
-            handleDeleteServer(port);
+        const targetButton = e.target.closest('button');
+        if (targetButton) {
+            const port = targetButton.getAttribute('data-port');
+            if (targetButton.classList.contains('delete-btn')) {
+                handleDeleteServer(port);
+            }
+            if (targetButton.classList.contains('logs-btn')) {
+                handleShowLogs(port);
+            }
         }
     });
 
-    // Lancement initial
+    closeModalBtn.addEventListener('click', () => {
+        logModalOverlay.style.display = 'none';
+    });
+
+    window.addEventListener('click', (e) => {
+        if (e.target === logModalOverlay) {
+            logModalOverlay.style.display = 'none';
+        }
+    });
+
     startMonitoring();
 });

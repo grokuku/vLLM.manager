@@ -37,7 +37,6 @@ def save_servers_to_config(servers: List[ServerConfig]):
     This will overwrite the existing file.
     """
     config = configparser.ConfigParser()
-    config.add_section("# This file stores the configuration of vLLM servers managed by vLLM.manager.")
     
     for server in servers:
         section_name = f"server_{server.port}"
@@ -49,4 +48,7 @@ def save_servers_to_config(servers: List[ServerConfig]):
         }
         
     with open(CONFIG_FILE, 'w') as configfile:
+        # FIX: Write a proper comment header instead of adding a malformed section.
+        configfile.write("# This file stores the configuration of vLLM servers managed by vLLM.manager.\n")
+        configfile.write("# It is automatically generated and will be overwritten.\n\n")
         config.write(configfile)

@@ -101,6 +101,19 @@
         </main>
     </div>
 
+    <!-- AJOUT: Fenêtre modale pour l'affichage des logs -->
+    <div id="log-modal-overlay" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="log-modal-title">Server Logs</h3>
+                <span id="close-modal-btn" class="close-btn">&times;</span>
+            </div>
+            <div class="modal-body">
+                <pre id="log-content-area"><code>Loading logs...</code></pre>
+            </div>
+        </div>
+    </div>
+
     <!-- AJOUT: Lien vers le script externe -->
     <script src="/static/main.js"></script>
 </body>
