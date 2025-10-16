@@ -1,4 +1,4 @@
-#### Date de dernière mise à jour : 2025-10-15
+#### Date de dernière mise à jour : 2025-10-16
     #### Ce fichier sert de référence unique et doit être fourni en intégralité au début de chaque session.
     
     ---
@@ -61,7 +61,7 @@
     
     *   **Orchestration :** Docker, Docker Compose
     *   **Backend API :** FastAPI
-    *   **Gestion des processus vLLM :** Python 3.11+, `subprocess`
+    *   **Gestion des processus vLLM :** Python 3.11+, `subprocess`, `threading`
     *   **Monitoring Système :** `psutil`, `pynvml`
     *   **Requêtes HTTP (Health Check) :** `httpx`
     *   **Persistance :** Fichier de configuration plat (`.conf`) géré via `configparser`.
@@ -87,6 +87,7 @@
          ├─ 📄 config_manager.py
          ├─ 📄 index.html
          ├─ 📄 main.py
+         ├─ 📄 model_manager.py
          └─ 📄 schemas.py
     ```
     
@@ -95,26 +96,28 @@
     ## 4. Fonctionnalités Implémentées
     
     *   **Produit Minimum Viable (MVP) - Statut : IMPLÉMENTÉ**
-        *   **Backend API :** L'API FastAPI est fonctionnelle avec les endpoints `POST /api/servers`, `GET /api/servers`, et `DELETE /api/servers/{port}`.
-        *   **Gestion des Processus :** Le manager lance et arrête correctement les serveurs vLLM en tant que sous-processus via `subprocess.Popen`, en gérant l'assignation des GPU.
-        *   **Persistance :** La configuration des serveurs est sauvegardée dans un fichier `servers.conf` et est rechargée au démarrage de l'application.
-        *   **Frontend :** L'interface web `index.html` est fonctionnelle. Elle permet d'afficher la liste des serveurs, de lancer de nouvelles instances via un formulaire, et de les arrêter.
-        *   **Déploiement :** L'application est entièrement conteneurisée et se lance via une simple commande `docker-compose up`.
+        *   Backend API fonctionnel (`POST`, `GET`, `DELETE`), gestion des processus, persistance, et interface de lancement basique.
     
     *   **Monitoring Système et Améliorations UX - Statut : IMPLÉMENTÉ**
-        *   **Backend API :** Un nouvel endpoint (`GET /api/system/stats`) a été créé pour fournir des statistiques en temps réel sur l'utilisation du CPU, de la RAM et de chaque GPU.
-        *   **Frontend Dynamique :** L'interface affiche désormais un panneau "System Monitoring" qui se met à jour automatiquement sans recharger la page.
-        *   **Visualisation Détaillée :** Affiche la charge et l'utilisation de la VRAM pour chaque carte graphique individuellement.
-        *   **Contrôle Utilisateur :** L'intervalle de rafraîchissement des données de monitoring est ajustable par l'utilisateur (de 0.6s à 3s).
-        *   **Refactoring du Frontend :** Le code de l'interface a été scindé en trois fichiers distincts (`index.html`, `static/styles.css`, `static/main.js`) pour une meilleure maintenabilité.
-        *   **Améliorations Visuelles :** La disposition a été élargie et rendue plus compacte. Des couleurs de fond distinctes ont été appliquées à chaque section pour une meilleure clarté.
+        *   Endpoint `GET /api/system/stats` pour le CPU, RAM, et GPUs.
+        *   Panneau de monitoring dynamique avec intervalle de rafraîchissement ajustable.
     
     *   **Fiabilisation des Statuts et Gestion des Secrets - Statut : IMPLÉMENTÉ**
-        *   **Health Check Actif :** Le statut des serveurs n'est plus basé sur la simple existence du processus, mais sur une vérification active de l'API vLLM (en interrogeant l'endpoint `/v1/models`).
-        *   **Statuts Détaillés :** Introduction de statuts plus précis (`initializing`, `healthy`, `stopped`) pour donner un retour visuel exact de l'état du serveur (en cours de chargement, prêt, ou arrêté).
-        *   **Mise à jour en Temps Réel :** Le tableau des serveurs gérés se rafraîchit désormais automatiquement en même temps que le panneau de monitoring, assurant que les changements de statut sont visibles sans action de l'utilisateur.
-        *   **Support des Modèles Privés :** L'application peut maintenant télécharger des modèles à accès contrôlé ("gated") depuis Hugging Face en utilisant un token d'accès.
-        *   **Gestion Sécurisée des Secrets :** La configuration du token se fait via un fichier `.env`, qui est ignoré par le build Docker et le version control. Un fichier d'exemple `.env.example` a été ajouté pour documenter la variable d'environnement `HUGGING_FACE_HUB_TOKEN`.
+        *   Health check actif sur l'API vLLM pour des statuts fiables (`initializing`, `healthy`, `stopped`).
+        *   Support des modèles privés via token Hugging Face géré par fichier `.env`.
+    
+    *   **Gestion Interactive et Débogage Amélioré - Statut : IMPLÉMENTÉ**
+        *   **Visualisation des Logs :** Capture en temps réel de `stdout`/`stderr` des serveurs vLLM. Un endpoint `/api/servers/{id}/logs` permet de consulter les logs depuis l'interface via une fenêtre modale, y compris pour un diagnostic post-mortem après un crash.
+        *   **API Robuste Basée sur ID :** Refonte du backend pour utiliser des UUID stables comme identifiants de serveur au lieu du port. Création de nouveaux endpoints (`PUT /servers/{id}`, `/start`, `/stop`) pour une gestion d'état complète.
+        *   **Interface de Gestion Unifiée :** Suppression du formulaire de lancement. Le tableau principal est désormais la seule interface de gestion, avec un bouton "Add Server" pour créer de nouvelles configurations.
+        *   **Tableau Éditable :** Les paramètres de chaque serveur (modèle, port, GPU, VRAM) sont modifiables directement dans les lignes du tableau.
+        *   **Contrôles Contextuels :** Des boutons `Start`/`Stop` et `Update` (activé uniquement après modification) permettent une interaction intuitive avec chaque configuration de serveur.
+        *   **Persistance de l'Autostart :** Ajout d'une case à cocher "Autostart" pour chaque serveur, dont l'état est sauvegardé et utilisé au redémarrage de l'application.
+    
+    *   **Gestion des Modèles Locaux - Statut : IMPLÉMENTÉ**
+        *   **Panneau de Gestion des Modèles :** Ajout d'une nouvelle section dans l'interface pour visualiser, télécharger et supprimer les modèles d'inférence.
+        *   **Téléchargement en Arrière-plan :** Le téléchargement de nouveaux modèles depuis Hugging Face Hub est géré comme une tâche de fond non bloquante.
+        *   **Liste de Sélection Dynamique :** Le champ texte pour le nom du modèle dans le tableau des serveurs a été remplacé par une liste déroulante (`<select>`) qui se met à jour automatiquement avec les modèles disponibles localement, améliorant la fiabilité de la configuration.
     
     ---
     
@@ -122,15 +125,22 @@
     
     ### Phase 1 : Produit Minimum Viable (MVP) - TERMINÉE
     
-    ### Phase 2 : Améliorations et Fiabilisation
-    
+    ### Phase 2 : Améliorations et Fiabilisation - TERMINÉE
     *   **Monitoring Système et UX :** - **STATUT : IMPLÉMENTÉ**
     *   **Fiabilisation des Statuts et Gestion des Secrets :** - **STATUT : IMPLÉMENTÉ**
-    *   **Visualisation des Logs :** Capturer `stdout`/`stderr` des sous-processus et créer un endpoint (`/api/servers/{port}/logs`) pour les consulter en temps réel depuis l'interface.
+    *   **Gestion Interactive et Débogage Amélioré :** - **STATUT : IMPLÉMENTÉ**
+    
+    ### Phase 3 : Gestion des Modèles et Finalisation
+    *   **Gestion des Modèles :** - **STATUT : IMPLÉMENTÉ**
+        *   **Backend :** Créer les endpoints nécessaires pour :
+            *   `GET /api/models` : Lister les modèles déjà téléchargés dans le cache local.
+            *   `POST /api/models` : Télécharger un nouveau modèle depuis Hugging Face (en tâche de fond).
+            *   `DELETE /api/models` : Supprimer un ou plusieurs modèles du cache local.
+        *   **Frontend :**
+            *   Créer un nouveau panneau "Model Management" dans l'interface.
+            *   Ajouter un formulaire pour télécharger un nouveau modèle.
+            *   Afficher la liste des modèles locaux avec la possibilité de les sélectionner pour suppression.
+            *   Remplacer le champ de texte "Model" dans le tableau des serveurs par une liste déroulante (`<select>`) peuplée avec les modèles locaux disponibles.
     *   **Amélioration de la Robustesse :**
-        *   Ajouter une validation plus fine des entrées (ex: vérifier que le modèle existe sur Hugging Face avant de le lancer).
         *   Gérer les cas d'erreur où un processus vLLM ne démarre pas correctement et le signaler dans l'UI.
-    *   **Amélioration de l'UX :**
         *   Afficher des notifications de succès ou d'erreur plus claires dans l'interface (par exemple, des "toasts").
-        *   Ajouter un indicateur de chargement pendant les appels API.
-    *   **Gestion des Modèles :** Lister les modèles disponibles dans le cache local pour faciliter le lancement.

@@ -5,7 +5,6 @@
     --border-color: #444;
     --success-color: #28a745;
     --error-color: #dc3545;
-    /* AJOUT: Couleur pour l'état d'initialisation */
     --warning-color: #ffc107;
     --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
@@ -16,6 +15,8 @@ body {
     color: var(--text-color);
     margin: 0;
     padding: 1.5rem;
+    /* AJOUT: Taille de police de base plus petite */
+    font-size: 14px;
 }
 
 .container {
@@ -39,75 +40,137 @@ h1 {
 
 h2 {
     border-bottom: 1px solid var(--border-color);
-    padding-bottom: 0.5rem;
+    /* MODIFICATION: Réduction du padding */
+    padding-bottom: 0.4rem;
     margin-top: 0;
 }
 
 .card {
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    padding: 1.25rem;
+    /* MODIFICATION: Padding légèrement réduit */
+    padding: 1rem;
 }
 
-/* --- MODIFICATION: Augmentation du contraste entre les couleurs de fond --- */
 .card-monitoring {
     background-color: #2c3e50;
-    /* Bleu ardoise foncé */
 }
 
 .card-launch {
     background-color: #3e2723;
-    /* Brun très foncé */
 }
 
 .card-managed {
     background-color: #1b1b1b;
-    /* Gris presque noir */
 }
 
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
+.card-models {
+    background-color: #33334d;
 }
 
-.form-group {
+.model-download-form {
     display: flex;
-    flex-direction: column;
+    gap: 0.75rem;
+    /* MODIFICATION: Marge réduite */
+    margin-bottom: 0.75rem;
 }
 
-label {
-    margin-bottom: 0.5rem;
-    font-weight: bold;
-}
-
-input {
-    background-color: var(--bg-color);
+.model-download-form input {
+    flex-grow: 1;
+    /* MODIFICATION: Padding et taille de police ajustés */
+    padding: 0.4rem;
+    font-size: 13px;
+    background-color: #333;
     color: var(--text-color);
     border: 1px solid var(--border-color);
     border-radius: 4px;
-    padding: 0.75rem;
-    font-size: 1rem;
 }
 
-button {
-    background-color: var(--primary-color);
-    color: white;
-    border: none;
+.model-download-form button {
+    white-space: nowrap;
+}
+
+.model-list-actions {
+    /* MODIFICATION: Marge réduite */
+    margin-bottom: 0.75rem;
+}
+
+#model-error-message {
+    color: var(--error-color);
+    text-align: center;
+    min-height: 1.2em;
+    margin-bottom: 0.5rem;
+}
+
+.checkbox-cell {
+    width: 1%;
+}
+
+.status-downloading {
+    color: var(--primary-color);
+    font-weight: bold;
+}
+
+/* --- Styles pour le tableau éditable --- */
+
+.managed-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    /* MODIFICATION: Marge réduite pour rapprocher le contenu du titre */
+    margin-bottom: 0.5rem;
+}
+
+.managed-header h2 {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.add-btn {
+    background-color: var(--success-color);
+    font-weight: bold;
+}
+
+.add-btn:hover {
+    background-color: #218838;
+}
+
+td input[type="text"],
+td input[type="number"] {
+    width: 100%;
+    /* MODIFICATION: Padding réduit */
+    padding: 0.4rem;
+    background-color: #333;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
     border-radius: 4px;
-    padding: 0.75rem 1.5rem;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: background-color 0.2s;
+    box-sizing: border-box;
 }
 
-button:hover {
-    background-color: #005a9e;
+
+td input[type="text"],
+td input[type="number"],
+/* AJOUT: Style pour le select */
+td select {
+    width: 100%;
+    padding: 0.4rem;
+    background-color: #333;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    box-sizing: border-box;
+    /* AJOUT: S'assurer que la police est héritée correctement */
+    font-family: inherit;
+    font-size: inherit;
 }
 
-.form-group-full {
-    grid-column: 1 / -1;
-    text-align: right;
+td input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+}
+
+tr.edited {
+    background-color: #3e2723;
 }
 
 table {
@@ -117,16 +180,17 @@ table {
 
 th,
 td {
-    padding: 0.75rem;
+    /* MODIFICATION: Padding réduit pour compacter le tableau */
+    padding: 0.5rem;
     text-align: left;
     border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
 }
 
 th {
     background-color: #333;
 }
 
-/* --- MODIFICATION: Ajustement des statuts --- */
 .status-healthy {
     color: var(--success-color);
 }
@@ -140,29 +204,67 @@ th {
 }
 
 .action-button {
-    background-color: var(--error-color);
-    padding: 0.5rem 1rem;
+    /* MODIFICATION: Padding et taille de police réduits */
+    padding: 0.4rem 0.8rem;
+    font-size: 13px;
     margin-right: 0.5rem;
+    border: none;
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
 }
 
-.action-button:hover {
+.start-btn {
+    background-color: var(--success-color);
+}
+
+.start-btn:hover {
+    background-color: #218838;
+}
+
+.stop-btn {
+    background-color: var(--warning-color);
+    color: #1a1a1a;
+}
+
+.stop-btn:hover {
+    background-color: #e0a800;
+}
+
+.update-btn {
+    background-color: var(--primary-color);
+}
+
+.update-btn:hover {
+    background-color: #005a9e;
+}
+
+.update-btn:disabled {
+    background-color: #555;
+    cursor: not-allowed;
+}
+
+.delete-btn {
+    background-color: var(--error-color);
+}
+
+.delete-btn:hover {
     background-color: #b22222;
 }
 
-/* AJOUT: Style pour le nouveau bouton de logs */
 .logs-btn {
-    background-color: var(--primary-color);
-    padding: 0.5rem 1rem;
+    background-color: #6c757d;
 }
 
 .logs-btn:hover {
-    background-color: #005a9e;
+    background-color: #5a6268;
 }
 
 #error-message {
     color: var(--error-color);
     margin-top: 1rem;
     text-align: center;
+    min-height: 1.2em;
 }
 
 .monitoring-header {
@@ -184,10 +286,14 @@ th {
     font-size: 1rem;
 }
 
-.stats-grid {
+.stats-grid,
+.gpu-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     gap: 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.stats-grid {
     margin-bottom: 1.5rem;
 }
 
@@ -221,23 +327,15 @@ th {
     color: #aaa;
 }
 
-.gpu-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 1rem;
-}
-
-/* --- AJOUT: Styles pour la fenêtre modale des logs --- */
+/* --- Styles pour la fenêtre modale des logs --- */
 .modal-overlay {
     display: none;
-    /* Caché par défaut */
     position: fixed;
     z-index: 1000;
     left: 0;
     top: 0;
     width: 100%;
     height: 100%;
-    overflow: auto;
     background-color: rgba(0, 0, 0, 0.6);
     justify-content: center;
     align-items: center;
@@ -245,7 +343,6 @@ th {
 
 .modal-content {
     background-color: #2c3e50;
-    /* Même couleur que le monitoring pour la cohérence */
     margin: auto;
     padding: 20px;
     border: 1px solid var(--border-color);
@@ -255,7 +352,6 @@ th {
     display: flex;
     flex-direction: column;
     max-height: 85vh;
-    /* Hauteur maximale */
 }
 
 .modal-header {
@@ -282,13 +378,11 @@ th {
 .close-btn:hover,
 .close-btn:focus {
     color: var(--text-color);
-    text-decoration: none;
 }
 
 .modal-body {
     flex-grow: 1;
     overflow-y: auto;
-    /* Permet de scroller si le contenu est trop long */
 }
 
 #log-content-area {
@@ -298,10 +392,8 @@ th {
     border-radius: 4px;
     margin: 0;
     white-space: pre-wrap;
-    /* Permet le retour à la ligne */
     word-break: break-all;
     font-family: 'Courier New', Courier, monospace;
     font-size: 0.9rem;
     min-height: 400px;
-    /* Hauteur minimale pour ne pas être écrasé */
 }

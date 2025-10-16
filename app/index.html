@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>vLLM.manager</title>
-    <!-- AJOUT: Lien vers la feuille de style externe -->
     <link rel="stylesheet" href="/static/styles.css">
 </head>
 
@@ -49,59 +48,68 @@
                 </div>
             </div>
 
-            <div class="card card-launch">
-                <h2>Launch New Server</h2>
-                <form id="launch-form">
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="model">Model Name</label>
-                            <input type="text" id="model" name="model" placeholder="e.g., mistralai/Mistral-7B-v0.1"
-                                required>
-                        </div>
-                        <div class="form-group">
-                            <label for="port">Port</label>
-                            <input type="number" id="port" name="port" min="8001" max="65535" value="8001" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="gpu_id">GPU ID</label>
-                            <input type="number" id="gpu_id" name="gpu_id" min="0" value="0" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="gpu_memory_utilization">VRAM %</label>
-                            <input type="number" id="gpu_memory_utilization" name="gpu_memory_utilization" min="0.1"
-                                max="1.0" step="0.05" value="0.9" required>
-                        </div>
-                        <div class="form-group-full">
-                            <button type="submit">Launch Server</button>
-                        </div>
-                    </div>
-                </form>
-                <div id="error-message"></div>
-            </div>
+            <!-- AJOUT: Nouveau panneau pour la gestion des modèles -->
+            <div class="card card-models">
+                <div class="managed-header">
+                    <h2>Model Management</h2>
+                </div>
+                <div id="model-error-message"></div>
 
-            <div class="card card-managed">
-                <h2>Managed Servers</h2>
+                <form id="download-model-form" class="model-download-form">
+                    <input type="text" id="model-id-input"
+                        placeholder="Enter Hugging Face Model ID (e.g., 'meta-llama/Llama-3-8B-Instruct')" required>
+                    <button type="submit" id="download-model-btn" class="action-button start-btn">Download</button>
+                </form>
+
+                <div class="model-list-actions">
+                    <button id="delete-selected-models-btn" class="action-button delete-btn">Delete Selected</button>
+                </div>
+
                 <table>
                     <thead>
                         <tr>
+                            <th class="checkbox-cell"><input type="checkbox" id="select-all-models-checkbox"></th>
+                            <th>Model ID</th>
+                            <th>Size</th>
+                            <th>Last Modified</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="models-table-body">
+                        <!-- Model rows will be dynamically generated here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card card-managed">
+                <!-- MODIFICATION: Le titre inclut maintenant le bouton d'ajout -->
+                <div class="managed-header">
+                    <h2>Managed Servers</h2>
+                    <button id="add-server-btn" class="add-btn">Add New Server</button>
+                </div>
+                <div id="error-message"></div>
+                <table>
+                    <thead>
+                        <tr>
+                            <!-- MODIFICATION: Nouvelles colonnes et ordre ajusté -->
                             <th>Model</th>
                             <th>Port</th>
                             <th>GPU ID</th>
                             <th>VRAM %</th>
+                            <th>Autostart</th>
                             <th>PID</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody id="servers-table-body">
-                        <!-- Server rows will be injected here by JavaScript -->
+                        <!-- Server rows will be dynamically generated here -->
                     </tbody>
                 </table>
             </div>
         </main>
     </div>
 
-    <!-- AJOUT: Fenêtre modale pour l'affichage des logs -->
     <div id="log-modal-overlay" class="modal-overlay">
         <div class="modal-content">
             <div class="modal-header">
@@ -114,7 +122,6 @@
         </div>
     </div>
 
-    <!-- AJOUT: Lien vers le script externe -->
     <script src="/static/main.js"></script>
 </body>
 
