@@ -1,3 +1,4 @@
+#### app/main.py
 import subprocess
 import os
 import sys
@@ -83,7 +84,8 @@ def _start_server_process(server_config: ServerConfig):
     print(f"Attempting to start server '{server_id}' on port {port} for model {server_config.model}...")
 
     env = os.environ.copy()
-    env["CUDA_VISIBLE_DEVICES"] = str(server_config.gpu_id)
+    # MODIFICATION: Set CUDA_VISIBLE_DEVICES from the comma-separated string.
+    env["CUDA_VISIBLE_DEVICES"] = str(server_config.gpu_ids)
     env["PYTHONUNBUFFERED"] = "1"
 
     command = [
@@ -94,6 +96,13 @@ def _start_server_process(server_config: ServerConfig):
         "--host", "0.0.0.0",
         "--gpu-memory-utilization", str(server_config.gpu_memory_utilization)
     ]
+
+    # AJOUT: Add tensor parallelism if multiple GPUs are specified.
+    gpu_ids_list = [gpu_id.strip() for gpu_id in server_config.gpu_ids.split(',') if gpu_id.strip()]
+    if len(gpu_ids_list) > 1:
+        tensor_parallel_size = len(gpu_ids_list)
+        command.extend(["--tensor-parallel-size", str(tensor_parallel_size)])
+        print(f"Applying tensor parallelism with size {tensor_parallel_size} for GPUs {server_config.gpu_ids}")
 
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     log_deque = deque(maxlen=200)
@@ -263,7 +272,8 @@ def create_server_config():
     new_config = ServerConfig(
         model="<path_to_model>",
         port=new_port,
-        gpu_id=0,
+        # MODIFICATION: Use 'gpu_ids' with a default string value.
+        gpu_ids="0",
         gpu_memory_utilization=0.9
     )
     

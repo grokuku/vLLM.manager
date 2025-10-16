@@ -1,3 +1,4 @@
+/* #### app / static / main.js   */
 document.addEventListener('DOMContentLoaded', () => {
     // --- Server Management Elements ---
     const tableBody = document.getElementById('servers-table-body');
@@ -16,6 +17,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Log Modal Elements ---
     const logModalOverlay = document.getElementById('log-modal-overlay');
     const logModalTitle = document.getElementById('log-modal-title');
+    // AJOUT: Sélectionner le contenu de la modale et son en-tête
+    const logModalContent = logModalOverlay.querySelector('.modal-content');
+    const logModalHeader = document.getElementById('log-modal-header');
     const logContentArea = document.getElementById('log-content-area').querySelector('code');
     const closeModalBtn = document.getElementById('close-modal-btn');
 
@@ -31,7 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const API_BASE_URL = '/api';
     let refreshInterval = 2000;
     let monitoringIntervalId = null;
-    // AJOUT: Variable pour stocker la liste des modèles disponibles
     let availableModels = [];
 
     // --- API Helper Functions ---
@@ -68,10 +71,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Core Application Logic ---
 
-    // AJOUT: Helper pour générer la liste déroulante des modèles
     const generateModelDropdown = (selectedModel) => {
         const allOptions = new Set(availableModels.map(m => m.id));
-        allOptions.add(selectedModel); // Garantit que la valeur actuelle est toujours dans la liste
+        allOptions.add(selectedModel);
 
         const optionsHtml = Array.from(allOptions).sort().map(modelId =>
             `<option value="${modelId}" ${modelId === selectedModel ? 'selected' : ''}>${modelId}</option>`
@@ -128,11 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? `<button class="action-button start-btn" data-action="start">Start</button>`
                         : `<button class="action-button stop-btn" data-action="stop">Stop</button>`;
 
-                    // MODIFICATION: Utilise la nouvelle fonction pour la liste déroulante
                     row.innerHTML = `
                         <td>${generateModelDropdown(server.model)}</td>
                         <td><input type="number" value="${server.port}" name="port" min="8001" max="65535"></td>
-                        <td><input type="number" value="${server.gpu_id}" name="gpu_id" min="0"></td>
+                        <td><input type="text" value="${server.gpu_ids}" name="gpu_ids"></td>
                         <td><input type="number" value="${server.gpu_memory_utilization}" name="gpu_memory_utilization" min="0.1" max="1.0" step="0.05"></td>
                         <td><input type="checkbox" ${server.autostart ? 'checked' : ''} name="autostart"></td>
                         <td>${server.pid || 'N/A'}</td>
@@ -199,7 +200,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ]);
 
             const downloadingSet = new Set(downloadingIds);
-            // MODIFICATION: Met à jour la variable globale des modèles disponibles
             availableModels = localModels.filter(m => !downloadingSet.has(m.id));
 
             const modelMap = new Map();
@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     forceRefresh = true;
                     break;
                 case 'update':
-                    const inputs = row.querySelectorAll('input, select'); // MODIFICATION: Inclure les selects
+                    const inputs = row.querySelectorAll('input, select');
                     const updatedConfig = { id: serverId };
                     inputs.forEach(input => {
                         const name = input.name;
@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const handleShowLogs = async (serverId, port) => {
         logModalTitle.textContent = `Server Logs (Port: ${port}, ID: ${serverId.substring(0, 8)})`;
         logContentArea.textContent = 'Loading logs...';
-        logModalOverlay.style.display = 'flex';
+        logModalOverlay.style.display = 'block'; // Utiliser 'block' au lieu de 'flex'
         try {
             const logs = await handleApiResponse(await api.get(`/servers/${serverId}/logs`));
             logContentArea.textContent = logs.length > 0 ? logs.join('\n') : 'No logs captured for this server.';
@@ -404,7 +404,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Monitoring & Initialization ---
 
-    // MODIFICATION: Assurer que les modèles sont chargés avant les serveurs
     const updateDynamicData = async () => {
         const statsPromise = fetchAndRenderSystemStats();
         await fetchAndRenderModels();
@@ -437,11 +436,57 @@ document.addEventListener('DOMContentLoaded', () => {
         logModalOverlay.style.display = 'none';
     });
 
-    window.addEventListener('click', (e) => {
-        if (e.target === logModalOverlay) {
-            logModalOverlay.style.display = 'none';
+    // MODIFICATION: Suppression du listener qui ferme la modale au clic extérieur
+    // window.addEventListener('click', (e) => {
+    //     if (e.target === logModalOverlay) {
+    //         logModalOverlay.style.display = 'none';
+    //     }
+    // });
+
+    // AJOUT: Fonction pour rendre la modale déplaçable
+    function makeDraggable(elmnt, header) {
+        let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+        if (header) {
+            // if present, the header is where you move the DIV from:
+            header.onmousedown = dragMouseDown;
+        } else {
+            // otherwise, move the DIV from anywhere inside the DIV:
+            elmnt.onmousedown = dragMouseDown;
         }
-    });
+
+        function dragMouseDown(e) {
+            e = e || window.event;
+            e.preventDefault();
+            // get the mouse cursor position at startup:
+            pos3 = e.clientX;
+            pos4 = e.clientY;
+            document.onmouseup = closeDragElement;
+            // call a function whenever the cursor moves:
+            document.onmousemove = elementDrag;
+        }
+
+        function elementDrag(e) {
+            e = e || window.event;
+            e.preventDefault();
+            // calculate the new cursor position:
+            pos1 = pos3 - e.clientX;
+            pos2 = pos4 - e.clientY;
+            pos3 = e.clientX;
+            pos4 = e.clientY;
+            // set the element's new position:
+            elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+            elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+        }
+
+        function closeDragElement() {
+            // stop moving when mouse button is released:
+            document.onmouseup = null;
+            document.onmousemove = null;
+        }
+    }
+
+    // Activer la logique de déplacement sur notre modale
+    makeDraggable(logModalContent, logModalHeader);
 
     startMonitoring();
 });

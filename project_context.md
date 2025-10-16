@@ -119,6 +119,11 @@
         *   **Téléchargement en Arrière-plan :** Le téléchargement de nouveaux modèles depuis Hugging Face Hub est géré comme une tâche de fond non bloquante.
         *   **Liste de Sélection Dynamique :** Le champ texte pour le nom du modèle dans le tableau des serveurs a été remplacé par une liste déroulante (`<select>`) qui se met à jour automatiquement avec les modèles disponibles localement, améliorant la fiabilité de la configuration.
     
+    *   **Support Multi-GPU et Améliorations de l'Interface - Statut : IMPLÉMENTÉ**
+        *   **Parallélisation sur plusieurs GPU :** Le champ "GPU ID" a été remplacé par "GPU IDs", acceptant une liste d'identifiants séparés par des virgules (ex: "0,1,2,3"). Le backend configure automatiquement `CUDA_VISIBLE_DEVICES` et ajoute l'argument `--tensor-parallel-size` requis par vLLM.
+        *   **Fenêtre de Logs Interactive :** La fenêtre modale des logs est maintenant flottante, déplaçable, redimensionnable et ne se ferme plus lors d'un clic extérieur, améliorant considérablement l'ergonomie du débogage.
+        *   **Ajustements Visuels :** La densité de l'interface a été augmentée en réduisant la taille des polices et en optimisant les espacements verticaux entre et dans les cadres.
+    
     ---
     
     ## 5. Plan de Développement / Fonctionnalités Cibles
@@ -132,15 +137,10 @@
     
     ### Phase 3 : Gestion des Modèles et Finalisation
     *   **Gestion des Modèles :** - **STATUT : IMPLÉMENTÉ**
-        *   **Backend :** Créer les endpoints nécessaires pour :
-            *   `GET /api/models` : Lister les modèles déjà téléchargés dans le cache local.
-            *   `POST /api/models` : Télécharger un nouveau modèle depuis Hugging Face (en tâche de fond).
-            *   `DELETE /api/models` : Supprimer un ou plusieurs modèles du cache local.
-        *   **Frontend :**
-            *   Créer un nouveau panneau "Model Management" dans l'interface.
-            *   Ajouter un formulaire pour télécharger un nouveau modèle.
-            *   Afficher la liste des modèles locaux avec la possibilité de les sélectionner pour suppression.
-            *   Remplacer le champ de texte "Model" dans le tableau des serveurs par une liste déroulante (`<select>`) peuplée avec les modèles locaux disponibles.
+    *   **Support Multi-GPU et UI :** - **STATUT : IMPLÉMENTÉ**
+    
+    ### Phase 4 : Robustesse et Finalisation
     *   **Amélioration de la Robustesse :**
         *   Gérer les cas d'erreur où un processus vLLM ne démarre pas correctement et le signaler dans l'UI.
         *   Afficher des notifications de succès ou d'erreur plus claires dans l'interface (par exemple, des "toasts").
+        *   **Gestion du type de données (Dtype) pour la compatibilité matérielle :** Permettre à l'utilisateur de spécifier le `dtype` (ex: `float16`, `auto`) lors de la configuration d'un serveur. Cela est nécessaire pour charger des modèles quantisés (ex: mxfp4) ou utilisant des formats spécifiques (`bfloat16`) sur des GPU qui ne les supportent pas nativement.

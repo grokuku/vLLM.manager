@@ -1,3 +1,4 @@
+#### app/schemas.py
 from pydantic import BaseModel, Field
 from typing import Optional, List
 # AJOUT: Importer uuid pour générer des identifiants uniques
@@ -13,7 +14,8 @@ class ServerConfig(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), description="Unique identifier for the server configuration.")
     model: str = Field(..., description="The name of the model to be served (e.g., 'meta-llama/Llama-3-8B-Instruct').")
     port: int = Field(..., gt=8000, lt=65535, description="The port on which the vLLM server will listen.")
-    gpu_id: int = Field(..., ge=0, description="The ID of the GPU to use for this server.")
+    # MODIFICATION: Changed from a single int to a comma-separated string to support multiple GPUs.
+    gpu_ids: str = Field("0", description="Comma-separated list of GPU IDs to use for this server (e.g., '0,1').")
     gpu_memory_utilization: float = Field(0.90, gt=0, le=1, description="The maximum percentage of VRAM to be used by the server.")
     # AJOUT: Champ pour la fonctionnalité d'autostart.
     autostart: bool = Field(False, description="Whether the server should be started automatically on application startup.")
