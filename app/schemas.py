@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, List
 
 class ServerConfig(BaseModel):
     """
@@ -16,5 +16,29 @@ class ServerStatus(ServerConfig):
     Schema for representing the status of a running vLLM server.
     This is used as the output for GET requests.
     """
-    status: str = Field(..., description="The current status of the server (e.g., 'running', 'stopped', 'error').")
+    status: str = Field(..., description="The current status of the server (e.g., 'healthy', 'initializing', 'stopped').")
     pid: Optional[int] = Field(None, description="The process ID of the running vLLM server.")
+
+# --- AJOUT: Nouveaux schémas pour le monitoring système ---
+
+class GPUStats(BaseModel):
+    """
+    Schema for representing the statistics of a single GPU.
+    """
+    id: int = Field(..., description="The GPU device ID.")
+    name: str = Field(..., description="The name of the GPU model.")
+    load: float = Field(..., description="GPU utilization percentage (0.0 to 100.0).")
+    vram_used_percent: float = Field(..., description="VRAM usage percentage (0.0 to 100.0).")
+    vram_total_mb: int = Field(..., description="Total VRAM in megabytes.")
+    vram_used_mb: int = Field(..., description="Used VRAM in megabytes.")
+
+class SystemStats(BaseModel):
+    """
+    Schema for the overall system and GPU monitoring statistics.
+    This is the response model for the system stats endpoint.
+    """
+    cpu_percent: float = Field(..., description="System-wide CPU utilization percentage.")
+    ram_percent: float = Field(..., description="System-wide RAM utilization percentage.")
+    ram_total_gb: float = Field(..., description="Total system RAM in gigabytes.")
+    ram_used_gb: float = Field(..., description="Used system RAM in gigabytes.")
+    gpus: List[GPUStats] = Field(..., description="A list containing statistics for each available GPU.")

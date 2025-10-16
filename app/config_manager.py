@@ -1,6 +1,8 @@
 import configparser
 from typing import List
-from .schemas import ServerConfig
+
+# FIX: Changed relative import to absolute import
+from schemas import ServerConfig
 
 CONFIG_FILE = "servers.conf"
 

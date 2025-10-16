@@ -40,8 +40,8 @@
     
     #### **AXIOME 5 : LINGUISTIQUE (Bilinguisme Strict)**
     
-    *   **Nos Interactions** : Toutes nos discussions, mes explications et mes questions se déroulent exclusivement en **français**.
-    *   **Le Produit Final** : Absolument tout le livrable (code, commentaires, docstrings, noms de variables, logs, textes d'interface, etc.) est rédigé exclusivement en **anglais**.
+    *   **Nos Interactions** : Toutes nos discussions, mes explication et mes questions se déroulent exclusivement en **français**.
+    *   **Le Produit Final** : Absolument tout le livrable (code, commentaires, docstrings, noms de variables, logs, textes d'interface, etc.) est rédigé exclusively en **anglais**.
     
     ---
     ### FIN DES AXIOMES FONDAMENTAUX ###
@@ -62,7 +62,10 @@
     *   **Orchestration :** Docker, Docker Compose
     *   **Backend API :** FastAPI
     *   **Gestion des processus vLLM :** Python 3.11+, `subprocess`
-    *   **Frontend :** HTML, CSS, JavaScript (sans framework)
+    *   **Monitoring Système :** `psutil`, `pynvml`
+    *   **Requêtes HTTP (Health Check) :** `httpx`
+    *   **Persistance :** Fichier de configuration plat (`.conf`) géré via `configparser`.
+    *   **Frontend :** HTML, CSS, JavaScript (sans framework), servis en tant que fichiers statiques.
     *   **Image de base :** `vllm/vllm-openai`
     
     ---
@@ -75,34 +78,59 @@
       ├─ 📄 docker-compose.yml
       ├─ 📄 Dockerfile
       ├─ 📄 project_context.md
+      ├─ 📄 .env.example
       └─ 📁 app/
-         └─ ... (fichiers du backend et du frontend à créer)
+         ├─ 📁 static/
+         │  ├─ 📄 main.js
+         │  └─ 📄 styles.css
+         ├─ 📄 __init__.py
+         ├─ 📄 config_manager.py
+         ├─ 📄 index.html
+         ├─ 📄 main.py
+         └─ 📄 schemas.py
     ```
     
     ---
     
-    ## 4. Plan de Développement / Fonctionnalités Cibles
+    ## 4. Fonctionnalités Implémentées
     
-    ### Phase 1 : Produit Minimum Viable (MVP)
+    *   **Produit Minimum Viable (MVP) - Statut : IMPLÉMENTÉ**
+        *   **Backend API :** L'API FastAPI est fonctionnelle avec les endpoints `POST /api/servers`, `GET /api/servers`, et `DELETE /api/servers/{port}`.
+        *   **Gestion des Processus :** Le manager lance et arrête correctement les serveurs vLLM en tant que sous-processus via `subprocess.Popen`, en gérant l'assignation des GPU.
+        *   **Persistance :** La configuration des serveurs est sauvegardée dans un fichier `servers.conf` et est rechargée au démarrage de l'application.
+        *   **Frontend :** L'interface web `index.html` est fonctionnelle. Elle permet d'afficher la liste des serveurs, de lancer de nouvelles instances via un formulaire, et de les arrêter.
+        *   **Déploiement :** L'application est entièrement conteneurisée et se lance via une simple commande `docker-compose up`.
     
-    1.  **Backend API :**
-        *   Créer une API FastAPI avec les endpoints suivants :
-            *   `POST /api/servers` : Lance un nouveau serveur vLLM.
-            *   `GET /api/servers` : Liste les serveurs actifs et leur état.
-            *   `DELETE /api/servers/{port}` : Arrête un serveur spécifique.
-    2.  **Gestion des Processus :**
-        *   Utiliser `subprocess.Popen` pour démarrer et gérer les processus enfants vLLM.
-        *   Gérer l'assignation des GPU via la variable d'environnement `CUDA_VISIBLE_DEVICES`.
-        *   Maintenir l'état des serveurs en mémoire dans un simple dictionnaire.
-    3.  **Frontend :**
-        *   Créer une page `index.html` unique.
-        *   Afficher la liste des serveurs actifs dans un tableau.
-        *   Créer un formulaire pour soumettre la configuration d'un nouveau serveur (modèle, port, GPU ID, limite VRAM).
-        *   Ajouter des boutons "Delete" pour chaque serveur.
+    *   **Monitoring Système et Améliorations UX - Statut : IMPLÉMENTÉ**
+        *   **Backend API :** Un nouvel endpoint (`GET /api/system/stats`) a été créé pour fournir des statistiques en temps réel sur l'utilisation du CPU, de la RAM et de chaque GPU.
+        *   **Frontend Dynamique :** L'interface affiche désormais un panneau "System Monitoring" qui se met à jour automatiquement sans recharger la page.
+        *   **Visualisation Détaillée :** Affiche la charge et l'utilisation de la VRAM pour chaque carte graphique individuellement.
+        *   **Contrôle Utilisateur :** L'intervalle de rafraîchissement des données de monitoring est ajustable par l'utilisateur (de 0.6s à 3s).
+        *   **Refactoring du Frontend :** Le code de l'interface a été scindé en trois fichiers distincts (`index.html`, `static/styles.css`, `static/main.js`) pour une meilleure maintenabilité.
+        *   **Améliorations Visuelles :** La disposition a été élargie et rendue plus compacte. Des couleurs de fond distinctes ont été appliquées à chaque section pour une meilleure clarté.
+    
+    *   **Fiabilisation des Statuts et Gestion des Secrets - Statut : IMPLÉMENTÉ**
+        *   **Health Check Actif :** Le statut des serveurs n'est plus basé sur la simple existence du processus, mais sur une vérification active de l'API vLLM (en interrogeant l'endpoint `/v1/models`).
+        *   **Statuts Détaillés :** Introduction de statuts plus précis (`initializing`, `healthy`, `stopped`) pour donner un retour visuel exact de l'état du serveur (en cours de chargement, prêt, ou arrêté).
+        *   **Mise à jour en Temps Réel :** Le tableau des serveurs gérés se rafraîchit désormais automatiquement en même temps que le panneau de monitoring, assurant que les changements de statut sont visibles sans action de l'utilisateur.
+        *   **Support des Modèles Privés :** L'application peut maintenant télécharger des modèles à accès contrôlé ("gated") depuis Hugging Face en utilisant un token d'accès.
+        *   **Gestion Sécurisée des Secrets :** La configuration du token se fait via un fichier `.env`, qui est ignoré par le build Docker et le version control. Un fichier d'exemple `.env.example` a été ajouté pour documenter la variable d'environnement `HUGGING_FACE_HUB_TOKEN`.
+    
+    ---
+    
+    ## 5. Plan de Développement / Fonctionnalités Cibles
+    
+    ### Phase 1 : Produit Minimum Viable (MVP) - TERMINÉE
     
     ### Phase 2 : Améliorations et Fiabilisation
     
-    *   **Visualisation des Logs :** Capturer `stdout`/`stderr` des sous-processus et créer un endpoint (`/api/servers/{port}/logs`) pour les consulter en temps réel.
-    *   **Persistance de l'État :** Utiliser une base de données simple (ex: SQLite) pour sauvegarder la configuration des serveurs, afin de pouvoir les relancer automatiquement au redémarrage du manager.
-    *   **Validation des Entrées :** Ajouter une validation robuste côté backend pour éviter les conflits de port ou les configurations invalides.
-    *   **Gestion des Modèles :** Pré-charger ou télécharger des modèles depuis l'interface.
+    *   **Monitoring Système et UX :** - **STATUT : IMPLÉMENTÉ**
+    *   **Fiabilisation des Statuts et Gestion des Secrets :** - **STATUT : IMPLÉMENTÉ**
+    *   **Visualisation des Logs :** Capturer `stdout`/`stderr` des sous-processus et créer un endpoint (`/api/servers/{port}/logs`) pour les consulter en temps réel depuis l'interface.
+    *   **Amélioration de la Robustesse :**
+        *   Ajouter une validation plus fine des entrées (ex: vérifier que le modèle existe sur Hugging Face avant de le lancer).
+        *   Gérer les cas d'erreur où un processus vLLM ne démarre pas correctement et le signaler dans l'UI.
+    *   **Amélioration de l'UX :**
+        *   Afficher des notifications de succès ou d'erreur plus claires dans l'interface (par exemple, des "toasts").
+        *   Ajouter un indicateur de chargement pendant les appels API.
+    *   **Gestion des Modèles :** Lister les modèles disponibles dans le cache local pour faciliter le lancement.

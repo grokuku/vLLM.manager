@@ -5,9 +5,23 @@ from typing import Dict, List
 
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse, FileResponse
+# AJOUT: Importer StaticFiles pour servir les fichiers CSS et JS
+from fastapi.staticfiles import StaticFiles
 
-from .schemas import ServerConfig, ServerStatus
-from . import config_manager
+import psutil
+try:
+    import pynvml
+    NVML_AVAILABLE = True
+except ImportError:
+    NVML_AVAILABLE = False
+    print("Warning: pynvml library not found. GPU monitoring will be disabled.")
+
+# AJOUT: Imports pour le health check asynchrone
+import httpx
+import asyncio
+
+from schemas import ServerConfig, ServerStatus, SystemStats, GPUStats
+import config_manager
 
 # --- Application Setup ---
 
@@ -17,13 +31,16 @@ app = FastAPI(
     version="0.1.0",
 )
 
+# --- AJOUT: Monter le répertoire 'static' ---
+# Cela permet à FastAPI de servir les fichiers comme 'styles.css' et 'main.js'.
+# Il faut créer un répertoire 'static' dans le dossier 'app'.
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
 # --- Global State ---
 
-# This dictionary will hold the state of all running server processes.
-# The key is the port number, and the value is a dictionary containing
-# the Popen object and the server's configuration.
-# Example: {8001: {"process": Popen_object, "config": ServerConfig_object}}
 MANAGED_SERVERS: Dict[int, Dict] = {}
+NVML_INITIALIZED = False
 
 
 # --- Process Management Helper ---
@@ -39,12 +56,11 @@ def _start_server_process(server_config: ServerConfig):
 
     print(f"Attempting to start server on port {port} for model {server_config.model}...")
 
-    # Create a specific environment for the subprocess to isolate GPU visibility
     env = os.environ.copy()
     env["CUDA_VISIBLE_DEVICES"] = str(server_config.gpu_id)
 
     command = [
-        sys.executable,  # Use the same python interpreter that runs the manager
+        sys.executable,
         "-m", "vllm.entrypoints.openai.api_server",
         "--model", server_config.model,
         "--port", str(port),
@@ -52,8 +68,6 @@ def _start_server_process(server_config: ServerConfig):
         "--gpu-memory-utilization", str(server_config.gpu_memory_utilization)
     ]
 
-    # Launch the subprocess
-    # stdout and stderr are redirected to be potentially used later (e.g., for logging)
     process = subprocess.Popen(
         command,
         env=env,
@@ -61,7 +75,6 @@ def _start_server_process(server_config: ServerConfig):
         stderr=subprocess.PIPE
     )
 
-    # Store the process and its configuration in our state manager
     MANAGED_SERVERS[port] = {
         "process": process,
         "config": server_config
@@ -75,9 +88,19 @@ def _start_server_process(server_config: ServerConfig):
 def on_startup():
     """
     This function runs when the FastAPI application starts.
-    It loads server configurations from the config file and starts them.
+    It loads server configurations and initializes monitoring libraries.
     """
     print("--- vLLM.manager starting up ---")
+
+    global NVML_INITIALIZED
+    if NVML_AVAILABLE:
+        try:
+            pynvml.nvmlInit()
+            NVML_INITIALIZED = True
+            print("NVIDIA Management Library (NVML) initialized successfully.")
+        except pynvml.NVMLError as e:
+            print(f"Warning: Could not initialize NVML. GPU monitoring will be disabled. Error: {e}")
+
     print("Loading server configurations from servers.conf...")
     initial_configs = config_manager.load_servers_from_config()
     if not initial_configs:
@@ -92,17 +115,22 @@ def on_startup():
 def on_shutdown():
     """
     This function runs when the FastAPI application is shutting down.
-    It terminates all managed server processes.
+    It terminates all managed server processes and cleans up monitoring libraries.
     """
     print("--- vLLM.manager shutting down ---")
+
+    if NVML_INITIALIZED:
+        pynvml.nvmlShutdown()
+        print("NVIDIA Management Library (NVML) shut down.")
+
     ports_to_terminate = list(MANAGED_SERVERS.keys())
     for port in ports_to_terminate:
         process_info = MANAGED_SERVERS[port]
         process = process_info["process"]
-        if process.poll() is None:  # Check if the process is still running
+        if process.poll() is None:
             print(f"Terminating server on port {port} (PID: {process.pid})...")
             process.terminate()
-            process.wait(timeout=5) # Wait for a few seconds for graceful shutdown
+            process.wait(timeout=5)
     print("--- Shutdown complete ---")
 
 
@@ -113,34 +141,106 @@ def read_root():
     """
     Serves the main HTML user interface.
     """
-    # Assumes index.html is in the same directory as main.py
     return "index.html"
 
 
 # --- API Endpoints ---
 
-@app.get("/api/servers", response_model=List[ServerStatus])
-def get_all_servers():
+@app.get("/api/system/stats", response_model=SystemStats)
+def get_system_stats():
     """
-    Lists all managed servers and their current status.
+    Provides real-time system and GPU monitoring statistics.
     """
-    statuses = []
-    for port, server_info in MANAGED_SERVERS.items():
-        process = server_info["process"]
-        config = server_info["config"]
-        
-        status_str = "running"
-        if process.poll() is not None:
-            status_str = "stopped"
+    cpu_percent = psutil.cpu_percent()
+    ram = psutil.virtual_memory()
+    ram_percent = ram.percent
+    ram_total_gb = round(ram.total / (1024**3), 2)
+    ram_used_gb = round(ram.used / (1024**3), 2)
 
-        statuses.append(
-            ServerStatus(
-                **config.dict(),
-                status=status_str,
-                pid=process.pid
-            )
-        )
-    return statuses
+    gpu_stats_list = []
+    if NVML_INITIALIZED:
+        try:
+            device_count = pynvml.nvmlDeviceGetCount()
+            for i in range(device_count):
+                handle = pynvml.nvmlDeviceGetHandleByIndex(i)
+                name = pynvml.nvmlDeviceGetName(handle)
+                utilization = pynvml.nvmlDeviceGetUtilizationRates(handle)
+                memory = pynvml.nvmlDeviceGetMemoryInfo(handle)
+                
+                vram_total_mb = memory.total // (1024**2)
+                vram_used_mb = memory.used // (1024**2)
+                vram_used_percent = round((memory.used / memory.total) * 100, 2)
+
+                gpu_stats_list.append(
+                    GPUStats(
+                        id=i,
+                        name=name,
+                        load=utilization.gpu,
+                        vram_used_percent=vram_used_percent,
+                        vram_total_mb=vram_total_mb,
+                        vram_used_mb=vram_used_mb,
+                    )
+                )
+        except pynvml.NVMLError as e:
+            print(f"Error fetching GPU stats: {e}")
+            gpu_stats_list = []
+
+    return SystemStats(
+        cpu_percent=cpu_percent,
+        ram_percent=ram_percent,
+        ram_total_gb=ram_total_gb,
+        ram_used_gb=ram_used_gb,
+        gpus=gpu_stats_list,
+    )
+
+# --- MODIFICATION: Logique de Health Check ---
+
+async def _get_server_status(port: int, server_info: dict, client: httpx.AsyncClient) -> ServerStatus:
+    """Helper to determine the status of a single server."""
+    process = server_info["process"]
+    config = server_info["config"]
+    
+    status_str = "initializing"
+    pid = process.pid
+
+    if process.poll() is not None:
+        status_str = "stopped"
+    else:
+        try:
+            # Interroge un endpoint léger pour vérifier si le serveur est prêt
+            response = await client.get(f"http://127.0.0.1:{port}/v1/models", timeout=1.0)
+            if response.status_code == 200:
+                status_str = "healthy"
+        except httpx.ConnectError:
+            # Normal si le serveur est en cours de démarrage
+            status_str = "initializing"
+        except Exception as e:
+            # Gère d'autres erreurs potentielles (timeout, etc.)
+            print(f"Health check for port {port} failed: {e}")
+            status_str = "initializing"
+            
+    return ServerStatus(
+        **config.dict(),
+        status=status_str,
+        pid=pid
+    )
+
+@app.get("/api/servers", response_model=List[ServerStatus])
+async def get_all_servers():
+    """
+    Lists all managed servers and their current status, including a health check.
+    """
+    if not MANAGED_SERVERS:
+        return []
+
+    async with httpx.AsyncClient() as client:
+        tasks = [
+            _get_server_status(port, server_info, client)
+            for port, server_info in MANAGED_SERVERS.items()
+        ]
+        statuses = await asyncio.gather(*tasks)
+    
+    return sorted(statuses, key=lambda s: s.port)
 
 @app.post("/api/servers", response_model=ServerStatus, status_code=status.HTTP_201_CREATED)
 def create_server(server_config: ServerConfig):
@@ -156,14 +256,14 @@ def create_server(server_config: ServerConfig):
 
     _start_server_process(server_config)
 
-    # Update and save the configuration file
-    current_configs = [info["config"] for info in MANAGED_SERVERS.values()]
-    config_manager.save_servers_to_config(current_configs)
+    # Sauvegarde la configuration de tous les serveurs, y compris le nouveau
+    all_configs = [info["config"] for info in MANAGED_SERVERS.values()]
+    config_manager.save_servers_to_config(all_configs)
 
     process_info = MANAGED_SERVERS[port]
     return ServerStatus(
         **server_config.dict(),
-        status="running",
+        status="initializing", # Le statut initial est maintenant "initializing"
         pid=process_info["process"].pid
     )
 
@@ -172,27 +272,25 @@ def delete_server(port: int):
     """
     Stops and removes a vLLM server.
     """
-    if port not in MANAGED_SERVERS or MANAGED_SERVERS[port]["process"].poll() is not None:
+    if port not in MANAGED_SERVERS:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No running server found on port {port}."
+            detail=f"No server found on port {port}."
         )
 
-    # Terminate the process
-    process_info = MANAGED_SERVERS[port]
+    process_info = MANAGED_SERVERS.pop(port) # Retire immédiatement pour éviter les race conditions
     process = process_info["process"]
-    print(f"Stopping server on port {port} (PID: {process.pid})...")
-    process.terminate()
-    try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        print(f"Server on port {port} did not terminate gracefully. Forcing kill.")
-        process.kill()
 
-    # Remove from state
-    del MANAGED_SERVERS[port]
+    if process.poll() is None:
+        print(f"Stopping server on port {port} (PID: {process.pid})...")
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            print(f"Server on port {port} did not terminate gracefully. Forcing kill.")
+            process.kill()
 
-    # Update and save the configuration file
+    # Sauvegarde la nouvelle liste de configurations après suppression
     current_configs = [info["config"] for info in MANAGED_SERVERS.values()]
     config_manager.save_servers_to_config(current_configs)
 

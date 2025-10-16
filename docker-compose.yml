@@ -4,12 +4,15 @@ services:
     container_name: vllm-manager
     ports:
       # Port de l'API de gestion
-      - "8000:8000"
+      - "18000:8000"
       # Plage de ports réservée pour les futurs serveurs vLLM
-      - "8001-8010:8001-8010"
+      - "18001-18010:8001-8010"
     volumes:
       # Monte le cache de Hugging Face pour éviter de re-télécharger les modèles
       - ./models:/root/.cache/huggingface
+    # AJOUT: Passer le token Hugging Face au conteneur
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN}
     deploy:
       resources:
         reservations:
@@ -18,4 +21,5 @@ services:
               # Donne accès à tous les GPUs disponibles à ce conteneur
               count: all
               capabilities: [ gpu ]
-    restart: unless-stopped
+
+#    restart: unless-stopped
