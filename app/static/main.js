@@ -1,4 +1,4 @@
-/* #### app / static / main.js   */
+/* #### app/static/main.js */
 document.addEventListener('DOMContentLoaded', () => {
     // --- Server Management Elements ---
     const tableBody = document.getElementById('servers-table-body');
@@ -31,6 +31,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const modelsTableBody = document.getElementById('models-table-body');
     const deleteSelectedModelsBtn = document.getElementById('delete-selected-models-btn');
     const selectAllModelsCheckbox = document.getElementById('select-all-models-checkbox');
+
+    // AJOUT: Élément pour les informations de version
+    const versionInfo = document.getElementById('version-info');
 
     const API_BASE_URL = '/api';
     let refreshInterval = 2000;
@@ -82,6 +85,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return `<select name="model">${optionsHtml}</select>`;
     };
 
+    const generateDtypeDropdown = (selectedDtype) => {
+        const options = ['auto', 'float16', 'bfloat16'];
+        const optionsHtml = options.map(dtype =>
+            `<option value="${dtype}" ${dtype.toLowerCase() === (selectedDtype || 'auto').toLowerCase() ? 'selected' : ''}>${dtype}</option>`
+        ).join('');
+        return `<select name="dtype">${optionsHtml}</select>`;
+    };
+
     const fetchAndRenderServers = async () => {
         try {
             const servers = await handleApiResponse(await api.get('/servers'));
@@ -101,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         statusSpan.textContent = server.status;
                     }
 
-                    const pidCell = row.cells[5];
+                    const pidCell = row.cells[6];
                     const pidText = server.pid || 'N/A';
                     if (pidCell.textContent !== pidText) {
                         pidCell.textContent = pidText;
@@ -111,8 +122,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     const startStopBtn = row.querySelector('[data-action="start"], [data-action="stop"]');
                     const currentAction = startStopBtn.dataset.action;
                     if ((isStopped && currentAction === 'stop') || (!isStopped && currentAction === 'start')) {
+                        // MODIFICATION: Désactiver le bouton start si le modèle est invalide
+                        const isModelInvalid = server.model === '<path_to_model>';
                         startStopBtn.outerHTML = isStopped
-                            ? `<button class="action-button start-btn" data-action="start">Start</button>`
+                            ? `<button class="action-button start-btn" data-action="start" ${isModelInvalid ? 'disabled' : ''}>Start</button>`
                             : `<button class="action-button stop-btn" data-action="stop">Stop</button>`;
                     }
 
@@ -126,8 +139,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     const row = document.createElement('tr');
                     row.dataset.id = server.id;
                     const isStopped = server.status === 'stopped';
+                    // MODIFICATION: Désactiver le bouton start si le modèle est invalide
+                    const isModelInvalid = server.model === '<path_to_model>';
                     const startStopBtn = isStopped
-                        ? `<button class="action-button start-btn" data-action="start">Start</button>`
+                        ? `<button class="action-button start-btn" data-action="start" ${isModelInvalid ? 'disabled' : ''}>Start</button>`
                         : `<button class="action-button stop-btn" data-action="stop">Stop</button>`;
 
                     row.innerHTML = `
@@ -135,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <td><input type="number" value="${server.port}" name="port" min="8001" max="65535"></td>
                         <td><input type="text" value="${server.gpu_ids}" name="gpu_ids"></td>
                         <td><input type="number" value="${server.gpu_memory_utilization}" name="gpu_memory_utilization" min="0.1" max="1.0" step="0.05"></td>
+                        <td>${generateDtypeDropdown(server.dtype)}</td>
                         <td><input type="checkbox" ${server.autostart ? 'checked' : ''} name="autostart"></td>
                         <td>${server.pid || 'N/A'}</td>
                         <td><span class="status-${server.status}">${server.status}</span></td>
@@ -150,9 +166,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (tableBody.childElementCount === 0) {
-                tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No servers configured. Click "Add New Server" to begin.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center;">No servers configured. Click "Add New Server" to begin.</td></tr>';
             } else {
-                const placeholder = tableBody.querySelector('td[colspan="8"]');
+                const placeholder = tableBody.querySelector('td[colspan="9"]');
                 if (placeholder) placeholder.parentElement.remove();
             }
 
@@ -264,6 +280,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const fetchAndRenderVersionInfo = async () => {
+        try {
+            const versions = await handleApiResponse(await api.get('/system/version'));
+            versionInfo.textContent = `vLLM: ${versions.vllm} | Torch: ${versions.torch} | CUDA (Driver: ${versions.cuda_driver}, Torch: ${versions.cuda_torch}) | Python: ${versions.python}`;
+        } catch (error) {
+            versionInfo.textContent = 'Could not load version info.';
+            console.error('Error fetching version info:', error);
+        }
+    };
+
     // --- Event Handlers ---
 
     tableBody.addEventListener('click', async (e) => {
@@ -325,6 +351,12 @@ document.addEventListener('DOMContentLoaded', () => {
             row.classList.add('edited');
             const updateBtn = row.querySelector('button[data-action="update"]');
             if (updateBtn) updateBtn.disabled = false;
+
+            // MODIFICATION: Activer le bouton Start si un modèle valide est sélectionné
+            if (e.target.name === 'model' && e.target.value !== '<path_to_model>') {
+                const startBtn = row.querySelector('button[data-action="start"]');
+                if (startBtn) startBtn.disabled = false;
+            }
         }
     });
 
@@ -488,5 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Activer la logique de déplacement sur notre modale
     makeDraggable(logModalContent, logModalHeader);
 
+    // Initialisation de l'application
+    fetchAndRenderVersionInfo();
     startMonitoring();
 });

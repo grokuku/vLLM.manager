@@ -1,5 +1,5 @@
-# Utiliser l'image officielle vLLM comme base pour avoir toutes les dépendances GPU
-FROM vllm/vllm-openai:latest
+# MODIFICATION: Utiliser une version spécifique et stable de vLLM pour éviter les bugs de dépendances récentes.
+FROM vllm/vllm-openai:v0.10.0
 
 # Définir le répertoire de travail
 WORKDIR /app

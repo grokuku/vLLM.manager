@@ -402,3 +402,13 @@ th {
     /* S'assure qu'il remplit le modal-body */
     box-sizing: border-box;
 }
+
+/* AJOUT: Styles pour le pied de page des versions */
+footer {
+    text-align: center;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+    color: #aaa;
+    font-size: 0.8em;
+}

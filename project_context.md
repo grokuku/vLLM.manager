@@ -124,6 +124,13 @@
         *   **Fenêtre de Logs Interactive :** La fenêtre modale des logs est maintenant flottante, déplaçable, redimensionnable et ne se ferme plus lors d'un clic extérieur, améliorant considérablement l'ergonomie du débogage.
         *   **Ajustements Visuels :** La densité de l'interface a été augmentée en réduisant la taille des polices et en optimisant les espacements verticaux entre et dans les cadres.
     
+    *   **Robustesse Environnementale et `dtype` - Statut : IMPLÉMENTÉ**
+        *   **Gestion du `dtype` :** Ajout d'un paramètre "Dtype" (`auto`, `float16`, `bfloat16`) à la configuration des serveurs pour assurer la compatibilité avec les modèles quantisés et les différentes générations de matériel.
+        *   **Correction de Bugs Spécifiques aux Modèles :** Résolution d'une erreur de démarrage pour les modèles de la famille Mistral en ajoutant automatiquement l'argument `--tokenizer-mode mistral` lorsque nécessaire.
+        *   **Stabilisation de l'Image de Base :** Correction d'un bug critique dans une dépendance de vLLM (`flashinfer`) en figeant l'image de base à une version stable et éprouvée (`v0.10.0`).
+        *   **Correction Multi-GPU (NCCL) :** Activation du démarrage des serveurs en mode Tensor Parallel sur plusieurs GPU en augmentant la mémoire partagée (`shm_size`) du conteneur Docker pour résoudre les erreurs d'initialisation de NCCL.
+        *   **Améliorations de l'UX et du Diagnostic :** La configuration des serveurs est désormais persistante via un volume Docker. Un pied de page affiche les versions des librairies clés (vLLM, Torch, CUDA) pour faciliter le débogage. Le bouton "Start" est désactivé pour les serveurs non configurés.
+    
     ---
     
     ## 5. Plan de Développement / Fonctionnalités Cibles
@@ -143,4 +150,4 @@
     *   **Amélioration de la Robustesse :**
         *   Gérer les cas d'erreur où un processus vLLM ne démarre pas correctement et le signaler dans l'UI.
         *   Afficher des notifications de succès ou d'erreur plus claires dans l'interface (par exemple, des "toasts").
-        *   **Gestion du type de données (Dtype) pour la compatibilité matérielle :** Permettre à l'utilisateur de spécifier le `dtype` (ex: `float16`, `auto`) lors de la configuration d'un serveur. Cela est nécessaire pour charger des modèles quantisés (ex: mxfp4) ou utilisant des formats spécifiques (`bfloat16`) sur des GPU qui ne les supportent pas nativement.
+        *   **Gestion du type de données (Dtype) pour la compatibilité matérielle :** - **STATUT : IMPLÉMENTÉ**

@@ -17,6 +17,8 @@ class ServerConfig(BaseModel):
     # MODIFICATION: Changed from a single int to a comma-separated string to support multiple GPUs.
     gpu_ids: str = Field("0", description="Comma-separated list of GPU IDs to use for this server (e.g., '0,1').")
     gpu_memory_utilization: float = Field(0.90, gt=0, le=1, description="The maximum percentage of VRAM to be used by the server.")
+    # AJOUT: Ajouter le champ dtype pour la compatibilité matérielle.
+    dtype: str = Field("auto", description="The data type for the model weights (e.g., 'auto', 'float16', 'bfloat16').")
     # AJOUT: Champ pour la fonctionnalité d'autostart.
     autostart: bool = Field(False, description="Whether the server should be started automatically on application startup.")
 

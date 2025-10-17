@@ -26,6 +26,8 @@ def load_servers_from_config() -> List[ServerConfig]:
                 # MODIFICATION: Read 'gpu_ids' as a string instead of 'gpu_id' as an int.
                 "gpu_ids": config.get(section, "gpu_ids", fallback="0"),
                 "gpu_memory_utilization": config.getfloat(section, "gpu_memory_utilization"),
+                # AJOUT: Charger la valeur 'dtype', avec "auto" comme valeur par défaut.
+                "dtype": config.get(section, "dtype", fallback="auto"),
                 # AJOUT: Charger la valeur 'autostart', avec False comme valeur par défaut.
                 "autostart": config.getboolean(section, "autostart", fallback=False)
             }
@@ -51,6 +53,8 @@ def save_servers_to_config(servers: List[ServerConfig]):
             # MODIFICATION: Save 'gpu_ids' as a string.
             "gpu_ids": server.gpu_ids,
             "gpu_memory_utilization": str(server.gpu_memory_utilization),
+            # AJOUT: Sauvegarder l'état du dtype.
+            "dtype": server.dtype,
             # AJOUT: Sauvegarder l'état de l'autostart.
             "autostart": str(server.autostart)
         }

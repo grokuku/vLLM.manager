@@ -10,6 +10,10 @@ services:
     volumes:
       # Monte le cache de Hugging Face pour éviter de re-télécharger les modèles
       - ./models:/root/.cache/huggingface
+      # Monte le fichier de configuration pour le rendre persistant
+      - ./config/servers.conf:/app/servers.conf
+    # AJOUT: Augmenter la taille de la mémoire partagée pour la communication multi-GPU (NCCL)
+    shm_size: 2g
     # AJOUT: Passer le token Hugging Face au conteneur
     environment:
       - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN}

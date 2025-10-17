@@ -1,4 +1,4 @@
-#### app/index.html
+<!-- #### app/index.html -->
 <!DOCTYPE html>
 <html lang="en">
 
@@ -98,6 +98,8 @@
                             <!-- MODIFICATION: Changed header from GPU ID to GPU IDs -->
                             <th>GPU IDs</th>
                             <th>VRAM %</th>
+                            <!-- AJOUT: Nouvelle colonne pour le dtype -->
+                            <th>Dtype</th>
                             <th>Autostart</th>
                             <th>PID</th>
                             <th>Status</th>
@@ -126,6 +128,12 @@
     </div>
 
     <script src="/static/main.js"></script>
+
+    <!-- AJOUT: Pied de page pour afficher les informations de version -->
+    <footer>
+        <div id="version-info">Loading version info...</div>
+    </footer>
+
 </body>
 
 </html>

@@ -19,6 +19,10 @@ except ImportError:
     NVML_AVAILABLE = False
     print("Warning: pynvml library not found. GPU monitoring will be disabled.")
 
+# AJOUT: Importer les librairies pour la récupération des versions
+import torch
+import vllm
+
 import httpx
 import asyncio
 
@@ -94,7 +98,8 @@ def _start_server_process(server_config: ServerConfig):
         "--model", server_config.model,
         "--port", str(port),
         "--host", "0.0.0.0",
-        "--gpu-memory-utilization", str(server_config.gpu_memory_utilization)
+        "--gpu-memory-utilization", str(server_config.gpu_memory_utilization),
+        "--dtype", server_config.dtype
     ]
 
     # AJOUT: Add tensor parallelism if multiple GPUs are specified.
@@ -103,6 +108,11 @@ def _start_server_process(server_config: ServerConfig):
         tensor_parallel_size = len(gpu_ids_list)
         command.extend(["--tensor-parallel-size", str(tensor_parallel_size)])
         print(f"Applying tensor parallelism with size {tensor_parallel_size} for GPUs {server_config.gpu_ids}")
+
+    # AJOUT: Ajouter conditionnellement le mode tokenizer pour les modèles Mistral.
+    if "mistral" in server_config.model.lower():
+        command.extend(["--tokenizer-mode", "mistral"])
+        print("Detected Mistral model, applying --tokenizer-mode mistral")
 
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     log_deque = deque(maxlen=200)
@@ -194,6 +204,25 @@ def read_root():
     return "index.html"
 
 # --- API Endpoints ---
+
+@app.get("/api/system/version")
+def get_version_info():
+    """
+    Returns version information for key components of the environment.
+    """
+    versions = {
+        "vllm": vllm.__version__,
+        "python": sys.version.split()[0],
+        "torch": torch.__version__,
+        "cuda_driver": "N/A",
+        "cuda_torch": torch.version.cuda or "N/A"
+    }
+    if NVML_INITIALIZED:
+        try:
+            versions["cuda_driver"] = pynvml.nvmlSystemGetDriverVersion()
+        except pynvml.NVMLError:
+            versions["cuda_driver"] = "Error"
+    return versions
 
 @app.get("/api/system/stats", response_model=SystemStats)
 def get_system_stats():
@@ -416,7 +445,7 @@ def download_model(
     if model_manager.get_model_path(model_id).exists():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Model '{model_id}' already exists locally.")
     
-    hf_token = os.getenv("HUGGING_FACE_HUB_TOKEN")
+    hf_token = os.getenv("HUGging_FACE_HUB_TOKEN")
     background_tasks.add_task(_run_model_download, model_id, hf_token)
     
     return {"message": "Model download initiated in the background.", "model_id": model_id}
