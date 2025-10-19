@@ -76,3 +76,24 @@ class ModelDeleteRequest(BaseModel):
     Schema for the request body to delete one or more local models.
     """
     model_ids: List[str] = Field(..., description="A list of model IDs to be deleted from the local cache.")
+
+# --- ADD: New schemas for the chat functionality ---
+
+class ChatMessage(BaseModel):
+    """
+    Represents a single message in the chat history, compliant with OpenAI's format.
+    """
+    role: str = Field(..., description="The role of the message sender (e.g., 'user', 'assistant').")
+    content: str = Field(..., description="The content of the message.")
+
+class ChatRequest(BaseModel):
+    """
+    Schema for the request body sent from the frontend for a chat completion.
+    """
+    messages: List[ChatMessage] = Field(..., description="The entire conversation history.")
+
+class ChatResponse(BaseModel):
+    """
+    Schema for the response body sent back to the frontend with the model's reply.
+    """
+    content: str = Field(..., description="The content of the assistant's response.")

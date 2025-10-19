@@ -17,7 +17,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Log Modal Elements ---
     const logModalOverlay = document.getElementById('log-modal-overlay');
     const logModalTitle = document.getElementById('log-modal-title');
-    // AJOUT: Sélectionner le contenu de la modale et son en-tête
     const logModalContent = logModalOverlay.querySelector('.modal-content');
     const logModalHeader = document.getElementById('log-modal-header');
     const logContentArea = document.getElementById('log-content-area').querySelector('code');
@@ -32,13 +31,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const deleteSelectedModelsBtn = document.getElementById('delete-selected-models-btn');
     const selectAllModelsCheckbox = document.getElementById('select-all-models-checkbox');
 
-    // AJOUT: Élément pour les informations de version
+    // --- AJOUT: Chat Modal Elements ---
+    const chatModalOverlay = document.getElementById('chat-modal-overlay');
+    const chatModalTitle = document.getElementById('chat-modal-title');
+    const chatModalContent = chatModalOverlay.querySelector('.modal-content');
+    const chatModalHeader = document.getElementById('chat-modal-header');
+    const closeChatModalBtn = document.getElementById('close-chat-modal-btn');
+    const chatHistoryArea = document.getElementById('chat-history-area');
+    const chatForm = document.getElementById('chat-form');
+    const chatMessageInput = document.getElementById('chat-message-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+
+    // --- Version Info Element ---
     const versionInfo = document.getElementById('version-info');
 
     const API_BASE_URL = '/api';
     let refreshInterval = 2000;
     let monitoringIntervalId = null;
     let availableModels = [];
+    // AJOUT: Variable pour stocker l'ID du serveur de chat actif
+    let currentChatServerId = null;
 
     // --- API Helper Functions ---
 
@@ -106,6 +118,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const server = serverDataById.get(serverId);
 
                 if (server) {
+                    const isHealthy = server.status === 'healthy';
+                    const isStopped = server.status === 'stopped';
+
                     const statusSpan = row.querySelector(`span[class^="status-"]`);
                     if (statusSpan.textContent !== server.status) {
                         statusSpan.className = `status-${server.status}`;
@@ -118,15 +133,20 @@ document.addEventListener('DOMContentLoaded', () => {
                         pidCell.textContent = pidText;
                     }
 
-                    const isStopped = server.status === 'stopped';
+                    // Gérer le bouton Start/Stop
                     const startStopBtn = row.querySelector('[data-action="start"], [data-action="stop"]');
                     const currentAction = startStopBtn.dataset.action;
                     if ((isStopped && currentAction === 'stop') || (!isStopped && currentAction === 'start')) {
-                        // MODIFICATION: Désactiver le bouton start si le modèle est invalide
                         const isModelInvalid = server.model === '<path_to_model>';
                         startStopBtn.outerHTML = isStopped
                             ? `<button class="action-button start-btn" data-action="start" ${isModelInvalid ? 'disabled' : ''}>Start</button>`
                             : `<button class="action-button stop-btn" data-action="stop">Stop</button>`;
+                    }
+
+                    // AJOUT: Gérer le bouton Test
+                    const testBtn = row.querySelector('[data-action="test"]');
+                    if (testBtn) {
+                        testBtn.disabled = !isHealthy;
                     }
 
                 } else {
@@ -139,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const row = document.createElement('tr');
                     row.dataset.id = server.id;
                     const isStopped = server.status === 'stopped';
-                    // MODIFICATION: Désactiver le bouton start si le modèle est invalide
+                    const isHealthy = server.status === 'healthy';
                     const isModelInvalid = server.model === '<path_to_model>';
                     const startStopBtn = isStopped
                         ? `<button class="action-button start-btn" data-action="start" ${isModelInvalid ? 'disabled' : ''}>Start</button>`
@@ -157,6 +177,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         <td class="actions-cell">
                             ${startStopBtn}
                             <button class="action-button update-btn" data-action="update" disabled>Update</button>
+                            <!-- MODIFICATION: Ajout du bouton Test -->
+                            <button class="action-button test-btn" data-action="test" ${!isHealthy ? 'disabled' : ''}>Test</button>
                             <button class="action-button logs-btn" data-action="logs">Logs</button>
                             <button class="action-button delete-btn" data-action="delete">Delete</button>
                         </td>
@@ -332,6 +354,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'logs':
                     handleShowLogs(serverId, row.querySelector('[name="port"]').value);
                     break;
+                case 'test':
+                    const modelName = row.querySelector('[name="model"]').value;
+                    handleShowChat(serverId, modelName);
+                    break;
                 case 'delete':
                     if (confirm('Are you sure you want to permanently delete this server configuration?')) {
                         await handleApiResponse(await api.delete(`/servers/${serverId}`));
@@ -352,7 +378,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const updateBtn = row.querySelector('button[data-action="update"]');
             if (updateBtn) updateBtn.disabled = false;
 
-            // MODIFICATION: Activer le bouton Start si un modèle valide est sélectionné
             if (e.target.name === 'model' && e.target.value !== '<path_to_model>') {
                 const startBtn = row.querySelector('button[data-action="start"]');
                 if (startBtn) startBtn.disabled = false;
@@ -372,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const handleShowLogs = async (serverId, port) => {
         logModalTitle.textContent = `Server Logs (Port: ${port}, ID: ${serverId.substring(0, 8)})`;
         logContentArea.textContent = 'Loading logs...';
-        logModalOverlay.style.display = 'block'; // Utiliser 'block' au lieu de 'flex'
+        logModalOverlay.style.display = 'block';
         try {
             const logs = await handleApiResponse(await api.get(`/servers/${serverId}/logs`));
             logContentArea.textContent = logs.length > 0 ? logs.join('\n') : 'No logs captured for this server.';
@@ -382,6 +407,74 @@ document.addEventListener('DOMContentLoaded', () => {
             logContentArea.textContent = `Error: ${error.message}`;
         }
     };
+
+    // --- AJOUT: Event handlers for Chat Modal ---
+
+    const handleShowChat = (serverId, modelName) => {
+        currentChatServerId = serverId;
+        chatModalTitle.textContent = `Chat with ${modelName.split('/').pop()}`;
+        chatHistoryArea.innerHTML = ''; // Clear previous history
+
+        // Add a welcome message
+        appendChatMessage("Hello! I'm the assistant running on this server. How can I help you today?", 'assistant');
+
+        chatModalOverlay.style.display = 'block';
+        chatMessageInput.focus();
+    };
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = chatMessageInput.value.trim();
+        if (!message || !currentChatServerId) return;
+
+        appendChatMessage(message, 'user');
+        chatMessageInput.value = '';
+        chatSendBtn.disabled = true;
+        chatMessageInput.disabled = true;
+
+        const typingIndicator = appendChatMessage('Assistant is typing...', 'assistant', true);
+
+        // Build conversation history from the DOM
+        const messages = Array.from(chatHistoryArea.querySelectorAll('.chat-message'))
+            .filter(el => !el.classList.contains('typing-indicator')) // Exclude typing indicator
+            .map(el => ({
+                role: el.dataset.role,
+                content: el.querySelector('.message-content').textContent
+            }));
+
+        try {
+            const response = await handleApiResponse(await api.post(`/servers/${currentChatServerId}/chat`, { messages }));
+            appendChatMessage(response.content, 'assistant');
+        } catch (error) {
+            appendChatMessage(`Error: ${error.message}`, 'assistant');
+        } finally {
+            typingIndicator.remove();
+            chatSendBtn.disabled = false;
+            chatMessageInput.disabled = false;
+            chatMessageInput.focus();
+        }
+    });
+
+    const appendChatMessage = (content, role, isTyping = false) => {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('chat-message', role);
+        messageDiv.dataset.role = role;
+        if (isTyping) {
+            messageDiv.classList.add('typing-indicator');
+        }
+
+        // Using a specific inner element for content makes it easier to select later
+        messageDiv.innerHTML = `<div class="message-content">${content}</div>`;
+
+        chatHistoryArea.appendChild(messageDiv);
+        chatHistoryArea.scrollTop = chatHistoryArea.scrollHeight; // Auto-scroll
+        return messageDiv;
+    };
+
+    closeChatModalBtn.addEventListener('click', () => {
+        chatModalOverlay.style.display = 'none';
+        currentChatServerId = null; // Clear the context
+    });
 
     // --- Event handlers for Model Management ---
 
@@ -468,57 +561,43 @@ document.addEventListener('DOMContentLoaded', () => {
         logModalOverlay.style.display = 'none';
     });
 
-    // MODIFICATION: Suppression du listener qui ferme la modale au clic extérieur
-    // window.addEventListener('click', (e) => {
-    //     if (e.target === logModalOverlay) {
-    //         logModalOverlay.style.display = 'none';
-    //     }
-    // });
-
-    // AJOUT: Fonction pour rendre la modale déplaçable
     function makeDraggable(elmnt, header) {
         let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
         if (header) {
-            // if present, the header is where you move the DIV from:
             header.onmousedown = dragMouseDown;
         } else {
-            // otherwise, move the DIV from anywhere inside the DIV:
             elmnt.onmousedown = dragMouseDown;
         }
 
         function dragMouseDown(e) {
             e = e || window.event;
             e.preventDefault();
-            // get the mouse cursor position at startup:
             pos3 = e.clientX;
             pos4 = e.clientY;
             document.onmouseup = closeDragElement;
-            // call a function whenever the cursor moves:
             document.onmousemove = elementDrag;
         }
 
         function elementDrag(e) {
             e = e || window.event;
             e.preventDefault();
-            // calculate the new cursor position:
             pos1 = pos3 - e.clientX;
             pos2 = pos4 - e.clientY;
             pos3 = e.clientX;
             pos4 = e.clientY;
-            // set the element's new position:
             elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
             elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
         }
 
         function closeDragElement() {
-            // stop moving when mouse button is released:
             document.onmouseup = null;
             document.onmousemove = null;
         }
     }
 
-    // Activer la logique de déplacement sur notre modale
+    // Activer la logique de déplacement sur nos modales
     makeDraggable(logModalContent, logModalHeader);
+    makeDraggable(chatModalContent, chatModalHeader);
 
     // Initialisation de l'application
     fetchAndRenderVersionInfo();

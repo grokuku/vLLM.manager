@@ -31,7 +31,8 @@ import config_manager
 import model_manager
 from schemas import (
     ServerConfig, ServerStatus, SystemStats, GPUStats,
-    LocalModelInfo, ModelDownloadRequest, ModelDeleteRequest
+    LocalModelInfo, ModelDownloadRequest, ModelDeleteRequest,
+    ChatRequest, ChatResponse
 )
 
 # --- Application Setup ---
@@ -114,7 +115,7 @@ def _start_server_process(server_config: ServerConfig):
         command.extend(["--tokenizer-mode", "mistral"])
         print("Detected Mistral model, applying --tokenizer-mode mistral")
 
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     log_deque = deque(maxlen=200)
 
     stdout_thread = threading.Thread(target=_log_reader, args=(process.stdout, log_deque), daemon=True)
@@ -393,6 +394,62 @@ def get_server_logs(server_id: str):
             return ["Server is stopped. No logs available."]
         raise HTTPException(status_code=404, detail="No server found with this ID.")
     return list(MANAGED_SERVERS[server_id]["logs"])
+
+
+# --- ADD: Chat Proxy Endpoint ---
+
+@app.post("/api/servers/{server_id}/chat", response_model=ChatResponse)
+async def chat_with_server(server_id: str, payload: ChatRequest):
+    """
+    Acts as a proxy to send a chat completion request to a specific vLLM server.
+    """
+    if server_id not in MANAGED_SERVERS or MANAGED_SERVERS[server_id]["process"].poll() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Server is not running or does not exist."
+        )
+
+    server_info = MANAGED_SERVERS[server_id]
+    config = server_info["config"]
+    target_url = f"http://127.0.0.1:{config.port}/v1/chat/completions"
+
+    # The model name sent to vLLM doesn't strictly matter as it serves only one,
+    # but it's a required field. We use the configured model name.
+    vllm_payload = {
+        "model": config.model,
+        "messages": [msg.dict() for msg in payload.messages],
+        "max_tokens": 2048,
+        "temperature": 0.7,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.post(target_url, json=vllm_payload)
+            response.raise_for_status()  # Raises an exception for 4xx/5xx responses
+
+            response_data = response.json()
+            assistant_message = response_data["choices"][0]["message"]["content"]
+            
+            return ChatResponse(content=assistant_message.strip())
+
+    except httpx.RequestError as e:
+        print(f"Error proxying chat request to {target_url}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not connect to the vLLM server on port {config.port}."
+        )
+    except (KeyError, IndexError) as e:
+        print(f"Error parsing response from vLLM server: {e}. Response: {response.text}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Received an invalid response from the vLLM server."
+        )
+    except Exception as e:
+        print(f"An unexpected error occurred during chat proxy: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred."
+        )
 
 
 # --- ADD: Model Management Endpoints ---

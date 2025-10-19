@@ -1,5 +1,5 @@
-# MODIFICATION: Utiliser une version spécifique et stable de vLLM pour éviter les bugs de dépendances récentes.
-FROM vllm/vllm-openai:v0.10.0
+# REVERT: Revert to a known stable version (v0.10.2) to resolve startup crashes with v0.11.0.
+FROM vllm/vllm-openai:v0.10.2
 
 # Définir le répertoire de travail
 WORKDIR /app

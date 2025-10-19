@@ -1,4 +1,4 @@
-#### Date de dernière mise à jour : 2025-10-16
+#### Date de dernière mise à jour : 2025-10-17
     #### Ce fichier sert de référence unique et doit être fourni en intégralité au début de chaque session.
     
     ---
@@ -96,58 +96,35 @@
     ## 4. Fonctionnalités Implémentées
     
     *   **Produit Minimum Viable (MVP) - Statut : IMPLÉMENTÉ**
-        *   Backend API fonctionnel (`POST`, `GET`, `DELETE`), gestion des processus, persistance, et interface de lancement basique.
-    
     *   **Monitoring Système et Améliorations UX - Statut : IMPLÉMENTÉ**
-        *   Endpoint `GET /api/system/stats` pour le CPU, RAM, et GPUs.
-        *   Panneau de monitoring dynamique avec intervalle de rafraîchissement ajustable.
-    
     *   **Fiabilisation des Statuts et Gestion des Secrets - Statut : IMPLÉMENTÉ**
-        *   Health check actif sur l'API vLLM pour des statuts fiables (`initializing`, `healthy`, `stopped`).
-        *   Support des modèles privés via token Hugging Face géré par fichier `.env`.
-    
     *   **Gestion Interactive et Débogage Amélioré - Statut : IMPLÉMENTÉ**
-        *   **Visualisation des Logs :** Capture en temps réel de `stdout`/`stderr` des serveurs vLLM. Un endpoint `/api/servers/{id}/logs` permet de consulter les logs depuis l'interface via une fenêtre modale, y compris pour un diagnostic post-mortem après un crash.
-        *   **API Robuste Basée sur ID :** Refonte du backend pour utiliser des UUID stables comme identifiants de serveur au lieu du port. Création de nouveaux endpoints (`PUT /servers/{id}`, `/start`, `/stop`) pour une gestion d'état complète.
-        *   **Interface de Gestion Unifiée :** Suppression du formulaire de lancement. Le tableau principal est désormais la seule interface de gestion, avec un bouton "Add Server" pour créer de nouvelles configurations.
-        *   **Tableau Éditable :** Les paramètres de chaque serveur (modèle, port, GPU, VRAM) sont modifiables directement dans les lignes du tableau.
-        *   **Contrôles Contextuels :** Des boutons `Start`/`Stop` et `Update` (activé uniquement après modification) permettent une interaction intuitive avec chaque configuration de serveur.
-        *   **Persistance de l'Autostart :** Ajout d'une case à cocher "Autostart" pour chaque serveur, dont l'état est sauvegardé et utilisé au redémarrage de l'application.
-    
     *   **Gestion des Modèles Locaux - Statut : IMPLÉMENTÉ**
-        *   **Panneau de Gestion des Modèles :** Ajout d'une nouvelle section dans l'interface pour visualiser, télécharger et supprimer les modèles d'inférence.
-        *   **Téléchargement en Arrière-plan :** Le téléchargement de nouveaux modèles depuis Hugging Face Hub est géré comme une tâche de fond non bloquante.
-        *   **Liste de Sélection Dynamique :** Le champ texte pour le nom du modèle dans le tableau des serveurs a été remplacé par une liste déroulante (`<select>`) qui se met à jour automatiquement avec les modèles disponibles localement, améliorant la fiabilité de la configuration.
-    
     *   **Support Multi-GPU et Améliorations de l'Interface - Statut : IMPLÉMENTÉ**
-        *   **Parallélisation sur plusieurs GPU :** Le champ "GPU ID" a été remplacé par "GPU IDs", acceptant une liste d'identifiants séparés par des virgules (ex: "0,1,2,3"). Le backend configure automatiquement `CUDA_VISIBLE_DEVICES` et ajoute l'argument `--tensor-parallel-size` requis par vLLM.
-        *   **Fenêtre de Logs Interactive :** La fenêtre modale des logs est maintenant flottante, déplaçable, redimensionnable et ne se ferme plus lors d'un clic extérieur, améliorant considérablement l'ergonomie du débogage.
-        *   **Ajustements Visuels :** La densité de l'interface a été augmentée en réduisant la taille des polices et en optimisant les espacements verticaux entre et dans les cadres.
-    
     *   **Robustesse Environnementale et `dtype` - Statut : IMPLÉMENTÉ**
-        *   **Gestion du `dtype` :** Ajout d'un paramètre "Dtype" (`auto`, `float16`, `bfloat16`) à la configuration des serveurs pour assurer la compatibilité avec les modèles quantisés et les différentes générations de matériel.
-        *   **Correction de Bugs Spécifiques aux Modèles :** Résolution d'une erreur de démarrage pour les modèles de la famille Mistral en ajoutant automatiquement l'argument `--tokenizer-mode mistral` lorsque nécessaire.
-        *   **Stabilisation de l'Image de Base :** Correction d'un bug critique dans une dépendance de vLLM (`flashinfer`) en figeant l'image de base à une version stable et éprouvée (`v0.10.0`).
-        *   **Correction Multi-GPU (NCCL) :** Activation du démarrage des serveurs en mode Tensor Parallel sur plusieurs GPU en augmentant la mémoire partagée (`shm_size`) du conteneur Docker pour résoudre les erreurs d'initialisation de NCCL.
-        *   **Améliorations de l'UX et du Diagnostic :** La configuration des serveurs est désormais persistante via un volume Docker. Un pied de page affiche les versions des librairies clés (vLLM, Torch, CUDA) pour faciliter le débogage. Le bouton "Start" est désactivé pour les serveurs non configurés.
+    *   **Interface de Test par Chat - Statut : IMPLÉMENTÉ (BLOQUÉ PAR BUG)**
+        *   Ajout d'un bouton "Test" sur les serveurs `healthy`.
+        *   Création d'une modale de chat déplaçable pour interagir avec le modèle.
+        *   Implémentation d'un endpoint API (`/api/servers/{id}/chat`) agissant comme proxy sécurisé vers le serveur vLLM.
     
     ---
     
     ## 5. Plan de Développement / Fonctionnalités Cibles
     
-    ### Phase 1 : Produit Minimum Viable (MVP) - TERMINÉE
-    
-    ### Phase 2 : Améliorations et Fiabilisation - TERMINÉE
-    *   **Monitoring Système et UX :** - **STATUT : IMPLÉMENTÉ**
-    *   **Fiabilisation des Statuts et Gestion des Secrets :** - **STATUT : IMPLÉMENTÉ**
-    *   **Gestion Interactive et Débogage Amélioré :** - **STATUT : IMPLÉMENTÉ**
-    
-    ### Phase 3 : Gestion des Modèles et Finalisation
-    *   **Gestion des Modèles :** - **STATUT : IMPLÉMENTÉ**
-    *   **Support Multi-GPU et UI :** - **STATUT : IMPLÉMENTÉ**
-    
     ### Phase 4 : Robustesse et Finalisation
     *   **Amélioration de la Robustesse :**
         *   Gérer les cas d'erreur où un processus vLLM ne démarre pas correctement et le signaler dans l'UI.
         *   Afficher des notifications de succès ou d'erreur plus claires dans l'interface (par exemple, des "toasts").
-        *   **Gestion du type de données (Dtype) pour la compatibilité matérielle :** - **STATUT : IMPLÉMENTÉ**
+    
+    ---
+    
+    ## 6. Problèmes Connus et Investigations
+    
+    *   **Titre :** Crash des serveurs vLLM au démarrage avec l'image `vllm/vllm-openai:v0.11.0`.
+    *   **Statut :** En cours d'investigation.
+    *   **Symptôme :** Les processus vLLM crashent immédiatement après avoir été lancés, avant même de pouvoir répondre à un health check.
+    *   **Cause Racine Identifiée :** Un bug dans la dépendance `flashinfer` de vLLM. Le code de détection de l'architecture GPU (`check_cuda_arch`) tente d'appeler une méthode de chaîne de caractères (`.isdigit()`) sur une variable de type entier, provoquant une `AttributeError` fatale.
+    *   **Tentatives de Résolution (Échouées) :**
+        1.  **Mise à jour du pilote NVIDIA Hôte :** A résolu un problème plus grave de "kernel panic" mais n'a pas corrigé l'erreur logicielle dans `flashinfer`.
+        2.  **Contournement via Variable d'Environnement :** L'ajout de `VLLM_DISABLE_FLASHINFER=1` dans `docker-compose.yml` et sa propagation via `subprocess` s'est avéré inefficace. L'erreur se produit dans une phase d'initialisation qui semble ignorer cette variable.
+    *   **Prochaine Étape Suggérée :** Mettre à jour l'image de base dans le `Dockerfile` vers une version plus récente (ex: `v0.12.2`) qui a de fortes chances d'avoir corrigé ce bug dans sa dépendance `flashinfer`.

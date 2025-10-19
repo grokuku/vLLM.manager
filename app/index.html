@@ -127,6 +127,26 @@
         </div>
     </div>
 
+    <!-- AJOUT: Nouvelle fenêtre modale pour le chat de test -->
+    <div id="chat-modal-overlay" class="modal-overlay">
+        <div class="modal-content">
+            <div id="chat-modal-header" class="modal-header">
+                <h3 id="chat-modal-title">Chat with Model</h3>
+                <span id="close-chat-modal-btn" class="close-btn">&times;</span>
+            </div>
+            <div id="chat-history-area" class="modal-body">
+                <!-- Chat messages will be appended here by JavaScript -->
+            </div>
+            <div class="modal-footer">
+                <form id="chat-form">
+                    <input type="text" id="chat-message-input" placeholder="Type your message here..."
+                        autocomplete="off" required>
+                    <button type="submit" id="chat-send-btn">Send</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script src="/static/main.js"></script>
 
     <!-- AJOUT: Pied de page pour afficher les informations de version -->

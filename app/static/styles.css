@@ -412,3 +412,80 @@ footer {
     color: #aaa;
     font-size: 0.8em;
 }
+
+/* --- AJOUT: Styles spécifiques pour la fenêtre modale de chat --- */
+.modal-footer {
+    border-top: 1px solid var(--border-color);
+    padding-top: 1rem;
+    margin-top: 1rem;
+}
+
+#chat-form {
+    display: flex;
+    gap: 0.75rem;
+}
+
+#chat-form input {
+    flex-grow: 1;
+    padding: 0.5rem;
+    background-color: #333;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 1em;
+}
+
+#chat-form button {
+    padding: 0.5rem 1rem;
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+#chat-form button:hover {
+    background-color: #005a9e;
+}
+
+#chat-history-area {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0 0.5rem;
+    /* Ajouter un peu de padding horizontal */
+}
+
+.chat-message {
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    max-width: 80%;
+    word-wrap: break-word;
+    line-height: 1.4;
+}
+
+.chat-message.user {
+    background-color: var(--primary-color);
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 3px;
+}
+
+.chat-message.assistant {
+    background-color: #444a5f;
+    color: var(--text-color);
+    align-self: flex-start;
+    border-bottom-left-radius: 3px;
+}
+
+.chat-message .sender {
+    font-weight: bold;
+    margin-bottom: 0.25rem;
+    font-size: 0.8em;
+    opacity: 0.8;
+}
+
+.chat-message.typing-indicator {
+    font-style: italic;
+}
